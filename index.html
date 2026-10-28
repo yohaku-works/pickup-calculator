@@ -516,7 +516,7 @@ body:has(#kampo:not([hidden])) {
 /* 手入力欄のカーソル */
 #dailyDose,
 #days {
-  caret-color: #474a4d;
+  caret-color: #698aab;
 }
 
 /* 手入力欄を選択したとき */
@@ -637,7 +637,7 @@ body:has(#homeMenu:not([hidden])) {
 
 /* 検索欄も手入力欄とカーソル色を統一 */
 #kampoSearchInput {
-  caret-color: #474a4d;
+  caret-color: #698aab;
 }
 
 #kampoSearchInput:focus {
@@ -860,6 +860,37 @@ body:has(#homeMenu:not([hidden])) h1 {
   transform: translateY(60px);
 }
 
+
+/* 検索欄のクリアボタン */
+.kampo-search-field {
+  position: relative;
+}
+#kampoSearchInput {
+  box-sizing: border-box;
+  padding-right: 52px;
+}
+#kampoSearchInput::-webkit-search-cancel-button {
+  display: none;
+}
+#clearKampoSearch {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #698aab;
+  font-size: 20px;
+  font-weight: 300;
+}
+#clearKampoSearch[hidden] {
+  display: none;
+}
+
 </style>
 
 
@@ -1047,13 +1078,18 @@ body:has(#homeMenu:not([hidden])) h1 {
 <!-- 漢方検索画面 -->
 <div id="kampoSearch" hidden>
 
-  <input
-    type="search"
-    id="kampoSearchInput"
-    placeholder="漢字・ひらがな・番号で検索"
-    autocomplete="off"
-    oninput="searchKampo()"
-  >
+  <div class="kampo-search-field">
+    <input
+      type="search"
+      id="kampoSearchInput"
+      placeholder="漢字・ひらがな・番号で検索"
+      autocomplete="off"
+      oninput="searchKampo()"
+    >
+    <button type="button" id="clearKampoSearch"
+            aria-label="検索文字を消す"
+            onclick="clearKampoSearch()" hidden>×</button>
+  </div>
 
   <div id="kampoSearchResults"></div>
 
@@ -1687,9 +1723,19 @@ function clearAllKampo() {
     "ここに計算結果が表示されます。";
 
   document.getElementById("kampoSearchInput").value = "";
+  document.getElementById("clearKampoSearch").hidden = true;
   const searchResults = document.getElementById("kampoSearchResults");
   searchResults.innerHTML = "";
   searchResults.dataset.selecting = "false";
+}
+
+
+// 検索文字だけを消し、次の漢方を探せる状態にする
+function clearKampoSearch() {
+  const input = document.getElementById("kampoSearchInput");
+  input.value = "";
+  searchKampo();
+  input.focus();
 }
 
 // 漢方を検索
@@ -1697,6 +1743,7 @@ function searchKampo() {
 
   const input = document.getElementById("kampoSearchInput");
   const results = document.getElementById("kampoSearchResults");
+  document.getElementById("clearKampoSearch").hidden = input.value.length === 0;
 
   const keyword = input.value
     .trim()
