@@ -1,0 +1,1828 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+ <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>ピックアップ計算</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
+
+<style>
+  body {
+    background-color: #fffffc;
+    color: #383c3c;
+    font-family: "Noto Sans JP", sans-serif;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 24px;
+    line-height: 1.7;
+  }
+
+  h1 {
+  font-size: 23px;
+  font-weight: 300;
+  text-align: center;
+  margin: 0 0 32px 0;
+  padding: 0;
+  width: 100%;
+}
+
+  h2 {
+    font-size: 20px;
+    font-weight: 300;
+    margin-top: 32px;
+  }
+
+
+  /* ボタン共通 */
+  button {
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 16px;
+  border: 1px solid #c9e2eb;
+  border-radius: 3px;
+  background-color: white;
+  color: #383c3c;
+  cursor: pointer;
+}
+
+  /* 1包の重量・1日量・処方日数のボタン */
+  .weight-button,
+  #doseButtons button,
+  #dayButtons button {
+    font-weight: 400;
+  }
+
+/* 漢方選択中、変更できない重量ボタン */
+.weight-button:disabled {
+  background-color: #f4f8fa !important;
+  color: #b8c8cf !important;
+  border-color: #e5edf1;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+  /* 1日量・処方日数を整列 */
+  #weightButtons,
+#doseButtons,
+#dayButtons {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+ /* 手入力欄 */
+#dailyDose,
+#days {
+  width: 80px;
+  max-width: 100%;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  text-align: right;
+  font-size: 18px;
+  border: none;
+  border-bottom: 1px solid #c9e2eb;
+  border-radius: 0;
+  background-color: transparent;
+  color: #383c3c;
+}
+
+
+
+/* 4色のインデックス */
+#categoryTabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+
+  padding-bottom: env(safe-area-inset-bottom);
+  background-color: #fffffc;
+}
+
+
+
+/* インデックス共通 */
+.category-tab {
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 2px;
+
+  border: 1px solid #c3d6dd;
+  border-bottom: 1px solid #c3d6dd;
+  border-right: none;
+
+  border-radius: 0;
+
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+}
+
+/* 一番右のタブだけ右側の線を表示 */
+.category-tab:last-child {
+  border-right: 1px solid #c3d6dd;
+}
+
+
+/* 下のタブの4色 */
+.kampo-tab {
+  background-color: #f7fcfe;
+}
+
+.ptp-tab {
+  background-color: #e6eae3;
+}
+
+.powder-tab {
+  background-color: #f8fbf8;
+}
+
+.nutrition-tab {
+  background-color: #fef4f4;
+}
+
+/* 選択中のインデックス */
+
+.category-tab.active {
+  position: relative;
+  z-index: 2;
+  font-weight: 300;
+  border-color: #c3d6dd;
+  border-bottom-color: transparent;
+}
+
+
+/* ページとの境目をなくす */
+.category-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 3px;
+  background-color: inherit;
+}
+
+/* 漢方のページ */
+#kampo {
+  background-color: #f7fcfe;
+  border: none;
+  border-radius: 0;
+  padding: 16px;
+}
+
+/* 漢方の画面全体の背景 */
+body:has(#kampo:not([hidden])) {
+  background-color: #f7fcfe;
+}
+
+/* hidden属性を確実に反映 */
+#kampo[hidden] {
+  display: none;
+}
+
+
+/* 最初のメニュー画面 */
+#homeMenu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 68%;
+  margin: 175px auto 0;
+  background-color: transparent;
+}
+
+/* ホーム画面の縦長ボタン */
+.home-tile {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border: 1px solid #d5d5d5;
+  border-radius: 0px;
+  font-size: 18px;
+  font-weight: 300;
+  font-family: "Noto Sans JP", sans-serif;
+  letter-spacing: 0.08em;
+  box-shadow: none;
+}
+
+/* ホーム画面の4色 */
+.home-kampo {
+  background-color: #f7fcfe;
+}
+
+.home-ptp {
+  background-color: #e6eae3;
+}
+
+.home-powder {
+  background-color: #f8fbf8;
+}
+
+.home-nutrition {
+  background-color: #fef4f4;
+}
+
+/* hidden属性があるときは非表示 */
+#homeMenu[hidden],
+#calculatorScreen[hidden] {
+  display: none;
+}
+
+
+
+/* 表示方法の切り替えタブ */
+#displaySwitch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  background-color: transparent;
+  border-bottom: 1px solid #c9e2eb;
+}
+
+/* タブの文字と下線 */
+.display-option {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 4px;
+  border: none;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background-color: transparent;
+  color: #87978b;
+  font-size: 14px;
+  font-weight: 400;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+/* 選択中のタブ */
+.display-option.active {
+  border-bottom-color: #698aab;
+  border-bottom-width: 1px;
+  background-color: transparent;
+  color: #383c3c;
+  font-weight: 300;
+}
+
+
+/* 計算結果のエリア */
+#resultArea {
+  margin-top: 20px;
+  padding: 14px;
+  background-color: #ffffff;
+  border-radius: 0;
+}
+
+/* =========================
+   漢方の計算結果アイコン
+========================= */
+
+
+
+.kampo-result-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  color: #383c3c;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.kampo-icon {
+  display: block;
+  width: 100%;
+  height: 44px;
+}
+
+/* 束と連 */
+.kampo-result-item:has(svg[viewBox="0 0 90 40"]) {
+  width: 100px;
+}
+
+/* 包 */
+.kampo-result-item:has(svg[viewBox="0 0 30 40"]) {
+  width: 42px;
+}
+
+/* 包のイラストを中央に配置 */
+.kampo-result-item:has(svg[viewBox="0 0 30 40"]) .kampo-icon {
+  width: 30px;
+  height: 40px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* 合計包数 */
+
+.kampo-packet-weight {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: #698aab;
+}
+
+.kampo-result-details {
+  display: block;
+  font-size: 13px;
+  line-height: 1.9;
+  color: #383c3c;
+}
+
+@media (max-width: 380px) {
+  .kampo-result-icons {
+    gap: 8px;
+  }
+
+  .kampo-result-item:has(svg[viewBox="0 0 90 40"]) {
+    width: 85px;
+  }
+}
+
+/* 束と連のアイコンを縦向きにする */
+
+.kampo-result-item:has(svg[viewBox="0 0 90 40"]) .kampo-icon {
+  width: 90px;
+  height: 40px;
+  transform: rotate(90deg);
+  margin: 25px 0;
+}
+
+/* 計算結果のアイコンを均等に配置 */
+
+.kampo-result-icons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin: 42px auto 18px;
+}
+
+.kampo-result-item,
+.kampo-result-item:has(svg[viewBox="0 0 90 40"]),
+.kampo-result-item:has(svg[viewBox="0 0 30 40"]) {
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-self: center;
+}
+
+/* 計算結果の数字と単位 */
+
+/* 数字をアイコンの真下に配置 */
+
+.kampo-quantity {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  width: 100%;
+  position: relative;
+}
+
+/* 漢方の単位を数字の右下に添える */
+.kampo-unit {
+  position: absolute;
+  left: calc(50% + 14px);
+  bottom: 2px;
+}
+
+.kampo-number {
+  font-family: "Josefin Sans", sans-serif;
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1.2;
+  color: #383c3c;
+}
+
+
+
+/* =========================
+   処方箋風の確認欄
+========================= */
+
+.kampo-prescription {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+
+.kampo-prescription-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #383c3c;
+}
+
+.kampo-prescription-values {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  white-space: nowrap;
+  color: #383c3c;
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 13px;
+  font-weight: 300;
+}
+
+/* 1包あたりのg数 */
+
+.kampo-packet-weight {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: #698aab;
+}
+
+/* 切り替えタブのアイコン */
+
+/* タブ全体をコンパクトにする */
+
+#displaySwitch .display-option {
+  padding: 4px 2px;
+  min-height: 38px;
+}
+
+/* アイコンを横に並べる */
+
+.display-icons {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 7px;
+  height: 30px;
+  transform: translateY(-8px);
+}
+
+/* すべてのアイコンに同じ幅を確保 */
+
+.display-icons .kampo-icon {
+  display: block;
+  width: 20px;
+  height: 26px;
+  margin: 0;
+  flex-shrink: 0;
+  transform: none;
+}
+
+/* 束と連は枠からはみ出さず縦向きにする */
+
+.display-icons svg[viewBox="0 0 90 40"] {
+  width: 54px;
+  height: 24px;
+  transform: rotate(90deg) scale(0.65);
+  transform-origin: center;
+  margin: 0 -17px;
+}
+
+#calculatorScreen {
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));
+}
+
+/* 数値入力欄の上下ボタンを非表示 */
+#dailyDose::-webkit-inner-spin-button,
+#dailyDose::-webkit-outer-spin-button,
+#days::-webkit-inner-spin-button,
+#days::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+#dailyDose,
+#days {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+/* 手入力欄の「その他」の文字 */
+#dailyDose::placeholder,
+#days::placeholder {
+  color: #474a4d;
+  font-weight: 300;
+  opacity: 1;
+}
+
+/* 手入力欄のカーソル */
+#dailyDose,
+#days {
+  caret-color: #474a4d;
+}
+
+/* 手入力欄を選択したとき */
+#dailyDose:focus,
+#days:focus {
+  outline: none;
+  border-bottom: 2px solid #8fc9dd;
+}
+
+/* 手入力欄のフォントを統一 */
+#dailyDose,
+#days {
+  font-family: "Noto Sans JP", sans-serif;
+}
+
+/* 計算ボタンのフォントを統一 */
+.weight-button,
+#doseButtons button,
+#dayButtons button {
+  font-family: "Noto Sans JP", sans-serif;
+}
+
+/* ホーム画面の背景 */
+body:has(#homeMenu:not([hidden])) {
+  background-color: #fdfdfd;
+}
+
+/* 計算結果の案内文 */
+#result {
+  font-weight: 300;
+  color: #8a9092;
+}
+
+/* 手入力欄を右寄せ */
+.manual-input-row {
+  text-align: right;
+}
+
+/* 漢方の結果：イラストと数字の中心を統一 */
+.kampo-result-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 漢方の合計包数 */
+.kampo-result-total {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 15px;
+  font-weight: 300;
+  color: #698aab;
+  margin-bottom: 8px;
+}
+
+/* 合計包数の数字 */
+.kampo-total-number {
+  font-family: "Josefin Sans", sans-serif;
+  font-size: 18px;
+  font-weight: 300;
+  margin-right: 4px;
+}
+
+/* 選択されていないタブの文字 */
+.category-tab:not(.active) {
+  color: #9a9e9d;
+}
+
+/* 漢方ページ内の横向きインデックス */
+#kampoModeTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 28px;
+  border-bottom: 1px solid #c3d6dd;
+}
+
+.kampo-mode-tab {
+  padding: 12px 4px;
+  border: none;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+  color: #9a9e9d;
+}
+
+/* 選択中 */
+.kampo-mode-tab.active {
+  color: #383c3c;
+  border-bottom-color: #698aab;
+}
+
+/* 非表示の画面は確実に隠す */
+#kampoCalculate[hidden],
+#kampoSearch[hidden] {
+  display: none;
+}
+
+/* 漢方の検索欄 */
+#kampoSearchInput {
+  width: 100%;
+  height: 46px;
+  padding: 10px 12px;
+
+  border: 1px solid #c3d6dd;
+  border-radius: 0;
+  background-color: #ffffff;
+
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+  color: #383c3c;
+}
+
+/* 検索欄も手入力欄とカーソル色を統一 */
+#kampoSearchInput {
+  caret-color: #474a4d;
+}
+
+#kampoSearchInput:focus {
+  outline: none;
+  border-color: #698aab;
+}
+
+/* 検索結果 */
+#kampoSearchResults {
+  margin-top: 20px;
+}
+
+/* 検索結果の1行 */
+.kampo-search-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+
+  padding: 14px 8px;
+  border-bottom: 1px solid #dce8ed;
+
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+  color: #383c3c;
+}
+
+/* 漢方を選択したときの反応 */
+.kampo-search-item {
+  cursor: pointer;
+  transition: background-color 0.35s ease;
+}
+
+/* 選択された漢方に淡い水色のヴェールを重ねる */
+.kampo-search-item.selected {
+  background-color: rgba(143, 201, 221, 0.10);
+}
+
+/* 丸で囲んだ番号 */
+.kampo-search-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  width: 36px;
+  height: 36px;
+
+  border: 1px solid #698aab;
+  border-radius: 50%;
+
+  font-family: "Josefin Sans", sans-serif;
+  font-size: 15px;
+  font-weight: 300;
+  color: #698aab;
+}
+
+/* 漢方名 */
+.kampo-search-name {
+  flex: 1;
+}
+
+/* 漢方名とふりがなを縦に並べる */
+.kampo-search-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 漢方名 */
+.kampo-search-kanji {
+  color: #383c3c;
+}
+
+/* ふりがな */
+.kampo-search-kana {
+  font-size: 11px;
+  font-weight: 300;
+  color: #91a8b5;
+}
+
+/* 選択中の漢方 */
+#selectedKampoDisplay:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 8px;
+  color: #698aab;
+}
+
+/* 漢方番号 */
+#selectedKampoNumber {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  width: 36px;
+  height: 36px;
+
+  border: 1px solid #698aab;
+  border-radius: 50%;
+
+  font-family: "Josefin Sans", sans-serif;
+  font-size: 15px;
+  font-weight: 300;
+}
+
+/* 漢方名 */
+#selectedKampoLabel {
+  flex: 1;
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+}
+
+/* 選択解除ボタン */
+#clearSelectedKampo {
+  border: none;
+  background: transparent;
+  color: #a6b7c0;
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 18px;
+  font-weight: 300;
+  cursor: pointer;
+}
+
+/* 計算結果の漢方番号と名前 */
+.kampo-prescription-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 青い丸の番号 */
+.kampo-prescription-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  width: 30px;
+  height: 30px;
+
+  border: 1px solid #698aab;
+  border-radius: 50%;
+
+  font-family: "Josefin Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 300;
+  color: #698aab;
+}
+
+/* 漢方名 */
+.kampo-prescription-label {
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 13px;
+  font-weight: 300;
+  color: #383c3c;
+  overflow-wrap: anywhere;
+}
+
+/* 漢方名と1日量を上揃えにする */
+.kampo-prescription {
+  align-items: flex-start;
+}
+
+/* 1日量と処方日数を少し下げる */
+.kampo-prescription-values {
+  transform: translateY(4px);
+}
+
+/* 切り替えタブの包だけを下に調整 */
+.display-icons svg[viewBox="0 0 30 40"] {
+  transform: translateY(6px);
+}
+
+/* すべてクリアボタンの配置 */
+.clear-all-area {
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
+  margin-bottom: 12px;
+}
+
+/* すべてクリアボタン */
+#clearAllButton {
+  min-height: 40px;
+  padding: 8px 20px;
+
+  background-color: transparent;
+  border: 1px solid #c9e2eb;
+  border-radius: 3px;
+
+  color: #698aab;
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 13px;
+  font-weight: 300;
+
+  cursor: pointer;
+}
+
+/* 押したときの反応 */
+#clearAllButton:active {
+  background-color: rgba(143, 201, 221, 0.10);
+}
+
+/* 重量が未選択のときの1日量ボタン */
+#doseButtons button:disabled {
+  background-color: #f4f8fa;
+  color: #b8c8cf;
+  border-color: #e5edf1;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+/* ホーム画面だけタイトルを下げる */
+body:has(#homeMenu:not([hidden])) h1 {
+  transform: translateY(60px);
+}
+
+</style>
+
+
+
+</head>
+
+<body>
+  <h1>ピックアップ計算</h1>
+
+<div id="homeMenu">
+
+  <button type="button"
+          class="home-tile home-kampo"
+          onclick="openCalculator('漢方')">
+    漢方
+  </button>
+
+  <button type="button"
+          class="home-tile home-ptp"
+          onclick="openCalculator('PTPシート')">
+    PTP
+  </button>
+
+  <button type="button"
+          class="home-tile home-powder"
+          onclick="openCalculator('散剤')">
+    散剤
+  </button>
+
+  <button type="button"
+          class="home-tile home-nutrition"
+          onclick="openCalculator('栄養剤')">
+    栄養剤
+  </button>
+
+</div>
+
+<div id="calculatorScreen" hidden>
+  
+<div id="categoryTabs">
+
+  <button type="button"
+          class="category-tab kampo-tab active"
+          onclick="selectType('漢方')">
+    漢方
+  </button>
+
+  <button type="button"
+          class="category-tab ptp-tab"
+          onclick="selectType('PTPシート')">
+    PTP
+  </button>
+
+  <button type="button"
+          class="category-tab powder-tab"
+          onclick="selectType('散剤')">
+    散剤
+  </button>
+
+  <button type="button"
+          class="category-tab nutrition-tab"
+          onclick="selectType('栄養剤')">
+    栄養剤
+  </button>
+
+</div>
+
+
+<div id="kampo">
+
+  <!-- 漢方ページ内の切り替え -->
+ <div id="kampoModeTabs">
+  <button type="button"
+          class="kampo-mode-tab active"
+          onclick="switchKampoMode('calculate', this)">
+    計算
+  </button>
+
+  <button type="button"
+          class="kampo-mode-tab"
+          onclick="switchKampoMode('search', this)">
+    漢方を検索
+  </button>
+</div>
+
+<!-- 選択中の漢方 -->
+<div id="selectedKampoDisplay" hidden>
+  <span id="selectedKampoNumber"></span>
+  <span id="selectedKampoLabel"></span>
+  <button type="button"
+        id="clearSelectedKampo"
+        aria-label="漢方の選択を解除"
+        onclick="clearSelectedKampo()">
+  ×
+</button>
+</div>
+
+<div id="kampoCalculate">
+
+  <p>1包あたりのg数</p>
+
+  <div id="weightButtons">
+    <button type="button" class="weight-button" onclick="selectWeight(2.5, this)">2.5g</button>
+    <button type="button" class="weight-button" onclick="selectWeight(3, this)">3g</button>
+    <button type="button" class="weight-button" onclick="selectWeight(3.5, this)">3.5g</button>
+  </div>
+
+ 
+   
+<p>1日量</p>
+
+<div id="doseButtons">
+  <button type="button" disabled>—</button>
+  <button type="button" disabled>—</button>
+  <button type="button" disabled>—</button>
+</div>
+
+<p class="manual-input-row">
+  <input type="number" inputmode="decimal" id="dailyDose"
+         placeholder="その他"
+         min="0" step="any"
+         oninput="clearDoseButtonSelection(); updateKampoResult()"> g
+</p>
+    
+
+<p>処方日数</p>
+
+<div id="dayButtons">
+  <button type="button" onclick="selectDays(14)">14日</button>
+  <button type="button" onclick="selectDays(21)">21日</button>
+  <button type="button" onclick="selectDays(28)">28日</button>
+  <button type="button" onclick="selectDays(35)">35日</button>
+  <button type="button" onclick="selectDays(42)">42日</button>
+  <button type="button" onclick="selectDays(49)">49日</button>
+  <button type="button" onclick="selectDays(56)">56日</button>
+</div>
+
+<p class="manual-input-row">
+  <input type="number" inputmode="numeric" id="days"
+         placeholder="その他"
+         min="1" step="1"
+         oninput="updateKampoResult()"> 日
+</p>
+
+
+
+
+<div id="resultArea">
+
+ <div id="displaySwitch">
+
+  <button type="button"
+          class="display-option active"
+          aria-label="束・連・包"
+          onclick="changeDisplay('strips')">
+    <span class="display-icons" data-mode="strips"></span>
+  </button>
+
+  <button type="button"
+          class="display-option"
+          aria-label="束・包"
+          onclick="changeDisplay('packets')">
+    <span class="display-icons" data-mode="packets"></span>
+  </button>
+
+</div>
+
+   <div id="result">ここに計算結果が表示されます。</div>
+
+</div>
+
+<!-- すべてクリア -->
+<div class="clear-all-area">
+  <button
+    type="button"
+    id="clearAllButton"
+    onclick="clearAllKampo()">
+    すべてクリア
+  </button>
+</div>
+
+<!-- 計算画面ここまで -->
+</div>
+
+<!-- 漢方検索画面 -->
+<div id="kampoSearch" hidden>
+
+  <input
+    type="search"
+    id="kampoSearchInput"
+    placeholder="漢字・ひらがな・番号で検索"
+    autocomplete="off"
+    oninput="searchKampo()"
+  >
+
+  <div id="kampoSearchResults"></div>
+
+</div>
+
+</div>
+
+</div>
+
+
+  <script>
+
+let selectedWeight = null;
+
+let displayMode = "strips";
+let totalPackets = null;
+
+let calculationDetails = null;
+    
+    
+function selectType(type) {
+  const tabs = document.querySelectorAll(".category-tab");
+
+  tabs.forEach(function(tab) {
+    tab.classList.remove("active");
+  });
+
+  let selectedTab;
+
+  if (type === "漢方") {
+    selectedTab = document.querySelector(".kampo-tab");
+  } else if (type === "PTPシート") {
+    selectedTab = document.querySelector(".ptp-tab");
+  } else if (type === "散剤") {
+    selectedTab = document.querySelector(".powder-tab");
+  } else if (type === "栄養剤") {
+    selectedTab = document.querySelector(".nutrition-tab");
+  }
+
+  if (selectedTab) {
+    selectedTab.classList.add("active");
+  }
+
+  document.getElementById("kampo").hidden =
+    type !== "漢方";
+}
+
+
+// 1包の重量に合わせて1日量の候補を変更する
+function updateDoseButtons() {
+
+  const buttons = document.querySelectorAll("#doseButtons button");
+
+  // 以前の1日量をクリア
+  document.getElementById("dailyDose").value = "";
+
+  // 重量が未選択ならボタンを無効にする
+  if (selectedWeight === null) {
+
+    buttons.forEach(function(button) {
+      button.textContent = "—";
+      button.disabled = true;
+      button.onclick = null;
+      button.style.backgroundColor = "";
+      button.style.color = "";
+    });
+
+    return;
+  }
+
+  // 1包・2包・3包分の重量を候補にする
+  const doses = [
+    selectedWeight,
+    selectedWeight * 2,
+    selectedWeight * 3
+  ];
+
+  buttons.forEach(function(button, index) {
+
+    const dose = doses[index];
+
+    button.textContent = dose + "g";
+    button.disabled = false;
+
+    button.onclick = function() {
+      selectDose(dose);
+    };
+
+    button.style.backgroundColor = "";
+    button.style.color = "";
+
+  });
+}
+
+
+function selectWeight(weight, button) {
+  if (selectedKampo && weight !== selectedKampo.weight) return;
+
+  const weightChanged = selectedWeight !== weight;
+  selectedWeight = weight;
+
+  document.querySelectorAll(".weight-button").forEach(function(item) {
+    item.style.backgroundColor = "";
+    item.style.color = "";
+    const buttonWeight = Number(item.textContent.replace("g", ""));
+    item.disabled = !!selectedKampo && buttonWeight !== selectedKampo.weight;
+  });
+
+  button.style.backgroundColor = "#e2f3f9";
+  button.style.color = "#383c3c";
+
+  if (weightChanged) updateDoseButtons();
+  updateKampoResult();
+}
+
+
+
+function calculateKampo() {
+  const dailyDose = Number(
+    document.getElementById("dailyDose").value
+  );
+
+  const days = Number(
+    document.getElementById("days").value
+  );
+
+  const result = document.getElementById("result");
+
+  if (
+    selectedWeight === null ||
+    dailyDose <= 0 ||
+    days <= 0 ||
+    !Number.isInteger(days)
+  ) {
+    result.textContent = "重量・1日量・処方日数を正しく入力してください。";
+    return;
+  }
+
+  const packetsPerDay = dailyDose / selectedWeight;
+
+  if (!Number.isInteger(packetsPerDay)) {
+    result.textContent = "1日の包数が整数になりません。処方内容を確認してください。";
+    return;
+  }
+
+ 
+totalPackets = packetsPerDay * days;
+
+calculationDetails = {
+  weight: selectedWeight,
+  dailyDose: dailyDose,
+  days: days,
+  packetsPerDay: packetsPerDay
+};
+
+showKampoResult();
+
+
+}
+
+/* 切り替えタブに漢方のアイコンを表示 */
+
+function setupDisplayIcons() {
+  const stripsTab = document.querySelector(
+    '.display-icons[data-mode="strips"]'
+  );
+
+  const packetsTab = document.querySelector(
+    '.display-icons[data-mode="packets"]'
+  );
+
+  if (stripsTab) {
+    stripsTab.innerHTML =
+      kampoIcon("bundle") +
+      kampoIcon("strip") +
+      kampoIcon("single");
+  }
+
+  if (packetsTab) {
+    packetsTab.innerHTML =
+      kampoIcon("bundle") +
+      kampoIcon("single");
+  }
+}
+
+function changeDisplay(mode) {
+  displayMode = mode;
+
+  // 選択中のタブを切り替える
+  document.querySelectorAll(".display-option").forEach(button => {
+    const isSelected =
+      button.getAttribute("onclick") === `changeDisplay('${mode}')`;
+
+    button.classList.toggle("active", isSelected);
+  });
+
+  // 計算結果を更新する
+  showKampoResult();
+}
+
+
+// 漢方のアイコン
+function kampoIcon(type) {
+  const color = "#698aab";
+
+  // 1包の中にある円と横線
+  function packetDetails(x) {
+    return `
+      <line x1="${x + 3}" y1="20" x2="${x + 7}" y2="20" />
+      <circle cx="${x + 15}" cy="20" r="7" />
+      <line x1="${x + 23}" y1="20" x2="${x + 27}" y2="20" />
+    `;
+  }
+
+  if (type === "single") {
+    return `
+      <svg class="kampo-icon" viewBox="0 0 30 40"
+           xmlns="http://www.w3.org/2000/svg"
+           aria-hidden="true">
+        <g fill="none" stroke="${color}"
+           stroke-width="0.8">
+          <rect x="0.5" y="0.5" width="29" height="39" />
+          ${packetDetails(0)}
+        </g>
+      </svg>
+    `;
+  }
+
+  // 連と束は同じ3包を土台にする
+  const packets = `
+    <g fill="none" stroke="${color}" stroke-width="0.8">
+      <rect x="0.5" y="0.5" width="89" height="39" />
+      <line x1="30" y1="0.5" x2="30" y2="39.5" />
+      <line x1="60" y1="0.5" x2="60" y2="39.5" />
+      ${packetDetails(0)}
+      ${packetDetails(30)}
+      ${packetDetails(60)}
+    </g>
+  `;
+
+  const band = type === "bundle"
+  ? `<rect x="25" y="0.5" width="40" height="39"
+           fill="#e3edf4" opacity="0.7" />`
+  : "";
+
+  return `
+    <svg class="kampo-icon" viewBox="0 0 90 40"
+         xmlns="http://www.w3.org/2000/svg"
+         aria-hidden="true">
+      ${packets}
+      ${band}
+    </svg>
+  `;
+}
+
+function showKampoResult() {
+  if (totalPackets === null || calculationDetails === null) {
+    return;
+  }
+
+  const bundles = Math.floor(totalPackets / 21);
+  const remaining = totalPackets % 21;
+
+  let resultItems = [];
+
+  if (displayMode === "strips") {
+    const strips = Math.floor(remaining / 3);
+    const singles = remaining % 3;
+
+    resultItems = [
+      { type: "bundle", count: bundles, unit: "束" },
+      { type: "strip", count: strips, unit: "連" },
+      { type: "single", count: singles, unit: "包" }
+    ];
+  } else {
+    resultItems = [
+      { type: "bundle", count: bundles, unit: "束" },
+      { type: "single", count: remaining, unit: "包" }
+    ];
+  }
+
+  const iconsHtml = resultItems.map(function(item) {
+    return `
+      <span class="kampo-result-item">
+        ${kampoIcon(item.type)}
+        <span class="kampo-quantity">
+          <span class="kampo-number">${item.count}</span>
+          <span class="kampo-unit">${item.unit}</span>
+        </span>
+      </span>
+    `;
+  }).join("");
+
+  const result = document.getElementById("result");
+
+  result.innerHTML = `
+    <span class="kampo-result-icons">
+      ${iconsHtml}
+    </span>
+
+   <span class="kampo-result-total">
+  合計 <span class="kampo-total-number">${totalPackets}</span>包
+</span>
+
+    <div class="kampo-result-details">
+
+      <div class="kampo-prescription">
+
+       <div class="kampo-prescription-name">
+  ${selectedKampo ? `
+    <span class="kampo-prescription-number">${selectedKampo.number}</span>
+    <span class="kampo-prescription-label">ツムラ${selectedKampo.name}</span>
+  ` : ""}
+</div>
+
+<div class="kampo-prescription-values">
+  <span>1日量&nbsp;&nbsp;${calculationDetails.dailyDose}g</span>
+  <span>${calculationDetails.days}日分</span>
+</div>
+
+      </div>
+
+      <div class="kampo-packet-weight">
+        1包あたりのg数 ${calculationDetails.weight}g
+      </div>
+
+    </div>
+  `;
+}
+
+function clearDoseButtonSelection() {
+  document.querySelectorAll("#doseButtons button").forEach(function(button) {
+    button.style.backgroundColor = "";
+    button.style.color = "";
+  });
+}
+
+function selectDose(dose) {
+  document.getElementById("dailyDose").value = dose;
+
+  // 1日量のボタンの色をリセット
+  document.querySelectorAll("#doseButtons button").forEach(function(button) {
+    button.style.backgroundColor = "";
+    button.style.color = "";
+  });
+
+  // 押したボタンだけ色を変える
+  const selectedButton = Array.from(
+    document.querySelectorAll("#doseButtons button")
+  ).find(function(button) {
+    return button.textContent.trim() === dose + "g";
+  });
+
+  if (selectedButton) {
+    selectedButton.style.backgroundColor = "#e2f3f9";
+    selectedButton.style.color = "#383c3c";
+  }
+
+  updateKampoResult();
+}
+
+function selectDays(days) {
+  document.getElementById("days").value = days;
+
+  // 処方日数のボタンの色をリセット
+  document.querySelectorAll("#dayButtons button").forEach(function(button) {
+    button.style.backgroundColor = "";
+    button.style.color = "";
+  });
+
+  // 押したボタンだけ色を変える
+  const selectedButton = Array.from(
+    document.querySelectorAll("#dayButtons button")
+  ).find(function(button) {
+    return button.textContent.trim() === days + "日";
+  });
+
+ if (selectedButton) {
+  selectedButton.style.backgroundColor = "#e2f3f9";
+  selectedButton.style.color = "#383c3c";
+}
+  updateKampoResult();
+}
+
+
+
+function clearKampoResult() {
+  totalPackets = null;
+  calculationDetails = null;
+
+  document.getElementById("result").textContent =
+    "入力内容が変更されました。もう一度計算してください。";
+}
+
+
+function updateKampoResult() {
+  const dailyDoseInput =
+    document.getElementById("dailyDose").value;
+
+  const daysInput =
+    document.getElementById("days").value;
+
+  clearKampoResult();
+
+  if (
+    selectedWeight !== null &&
+    dailyDoseInput !== "" &&
+    daysInput !== ""
+  ) {
+    calculateKampo();
+  }
+}
+
+
+function openCalculator(type) {
+  document.getElementById("homeMenu").hidden = true;
+  document.getElementById("calculatorScreen").hidden = false;
+
+  selectType(type);
+}
+
+setupDisplayIcons();
+
+// 漢方ページ内の画面切り替え
+function switchKampoMode(mode, button) {
+  const calculate = document.getElementById("kampoCalculate");
+  const search = document.getElementById("kampoSearch");
+
+  calculate.hidden = mode !== "calculate";
+  search.hidden = mode !== "search";
+
+  document.querySelectorAll(".kampo-mode-tab").forEach(tab => {
+    tab.classList.remove("active");
+  });
+
+  button.classList.add("active");
+}
+
+// ツムラ医療用漢方製剤データ
+const kampoData = [
+  { number: 1, name: "葛根湯", kana: "かっこんとう", weight: 2.5 },
+  { number: 2, name: "葛根湯加川芎辛夷", kana: "かっこんとうかせんきゅうしんい", weight: 2.5 },
+  { number: 3, name: "乙字湯", kana: "おつじとう", weight: 2.5 },
+  { number: 5, name: "安中散", kana: "あんちゅうさん", weight: 2.5 },
+  { number: 6, name: "十味敗毒湯", kana: "じゅうみはいどくとう", weight: 2.5 },
+  { number: 7, name: "八味地黄丸", kana: "はちみじおうがん", weight: 2.5 },
+  { number: 8, name: "大柴胡湯", kana: "だいさいことう", weight: 2.5 },
+  { number: 9, name: "小柴胡湯", kana: "しょうさいことう", weight: 2.5 },
+  { number: 10, name: "柴胡桂枝湯", kana: "さいこけいしとう", weight: 2.5 },
+  { number: 11, name: "柴胡桂枝乾姜湯", kana: "さいこけいしかんきょうとう", weight: 2.5 },
+  { number: 12, name: "柴胡加竜骨牡蛎湯", kana: "さいこかりゅうこつぼれいとう", weight: 2.5 },
+  { number: 14, name: "半夏瀉心湯", kana: "はんげしゃしんとう", weight: 2.5 },
+  { number: 15, name: "黄連解毒湯", kana: "おうれんげどくとう", weight: 2.5 },
+  { number: 16, name: "半夏厚朴湯", kana: "はんげこうぼくとう", weight: 2.5 },
+  { number: 17, name: "五苓散", kana: "ごれいさん", weight: 2.5 },
+  { number: 18, name: "桂枝加朮附湯", kana: "けいしかじゅつぶとう", weight: 2.5 },
+  { number: 19, name: "小青竜湯", kana: "しょうせいりゅうとう", weight: 3 },
+  { number: 20, name: "防已黄耆湯", kana: "ぼういおうぎとう", weight: 2.5 },
+    { number: 21, name: "小半夏加茯苓湯", kana: "しょうはんげかぶくりょうとう", weight: 2.5 },
+  { number: 22, name: "消風散", kana: "しょうふうさん", weight: 2.5 },
+  { number: 23, name: "当帰芍薬散", kana: "とうきしゃくやくさん", weight: 2.5 },
+  { number: 24, name: "加味逍遙散", kana: "かみしょうようさん", weight: 2.5 },
+  { number: 25, name: "桂枝茯苓丸", kana: "けいしぶくりょうがん", weight: 2.5 },
+  { number: 26, name: "桂枝加竜骨牡蛎湯", kana: "けいしかりゅうこつぼれいとう", weight: 2.5 },
+  { number: 27, name: "麻黄湯", kana: "まおうとう", weight: 2.5 },
+  { number: 28, name: "越婢加朮湯", kana: "えっぴかじゅつとう", weight: 2.5 },
+  { number: 29, name: "麦門冬湯", kana: "ばくもんどうとう", weight: 3 },
+  { number: 30, name: "真武湯", kana: "しんぶとう", weight: 2.5 },
+  { number: 31, name: "呉茱萸湯", kana: "ごしゅゆとう", weight: 2.5 },
+  { number: 32, name: "人参湯", kana: "にんじんとう", weight: 2.5 },
+  { number: 33, name: "大黄牡丹皮湯", kana: "だいおうぼたんぴとう", weight: 2.5 },
+  { number: 34, name: "白虎加人参湯", kana: "びゃっこかにんじんとう", weight: 3 },
+  { number: 35, name: "四逆散", kana: "しぎゃくさん", weight: 2.5 },
+  { number: 36, name: "木防已湯", kana: "もくぼういとう", weight: 2.5 },
+  { number: 37, name: "半夏白朮天麻湯", kana: "はんげびゃくじゅつてんまとう", weight: 2.5 },
+  { number: 38, name: "当帰四逆加呉茱萸生姜湯", kana: "とうきしぎゃくかごしゅゆしょうきょうとう", weight: 2.5 },
+  { number: 39, name: "苓桂朮甘湯", kana: "りょうけいじゅつかんとう", weight: 2.5 },
+  { number: 40, name: "猪苓湯", kana: "ちょれいとう", weight: 2.5 },
+    { number: 41, name: "補中益気湯", kana: "ほちゅうえっきとう", weight: 2.5 },
+  { number: 43, name: "六君子湯", kana: "りっくんしとう", weight: 2.5 },
+  { number: 45, name: "桂枝湯", kana: "けいしとう", weight: 2.5 },
+  { number: 46, name: "七物降下湯", kana: "しちもつこうかとう", weight: 2.5 },
+  { number: 47, name: "釣藤散", kana: "ちょうとうさん", weight: 2.5 },
+  { number: 48, name: "十全大補湯", kana: "じゅうぜんたいほとう", weight: 2.5 },
+  { number: 50, name: "荊芥連翹湯", kana: "けいがいれんぎょうとう", weight: 2.5 },
+  { number: 51, name: "潤腸湯", kana: "じゅんちょうとう", weight: 2.5 },
+  { number: 52, name: "薏苡仁湯", kana: "よくいにんとう", weight: 2.5 },
+  { number: 53, name: "疎経活血湯", kana: "そけいかっけつとう", weight: 2.5 },
+  { number: 54, name: "抑肝散", kana: "よくかんさん", weight: 2.5 },
+  { number: 55, name: "麻杏甘石湯", kana: "まきょうかんせきとう", weight: 2.5 },
+  { number: 56, name: "五淋散", kana: "ごりんさん", weight: 2.5 },
+  { number: 57, name: "温清飲", kana: "うんせいいん", weight: 2.5 },
+  { number: 58, name: "清上防風湯", kana: "せいじょうぼうふうとう", weight: 2.5 },
+  { number: 59, name: "治頭瘡一方", kana: "ぢづそういっぽう", weight: 2.5 },
+  { number: 60, name: "桂枝加芍薬湯", kana: "けいしかしゃくやくとう", weight: 2.5 },
+    { number: 61, name: "桃核承気湯", kana: "とうかくじょうきとう", weight: 2.5 },
+  { number: 62, name: "防風通聖散", kana: "ぼうふうつうしょうさん", weight: 2.5 },
+  { number: 63, name: "五積散", kana: "ごしゃくさん", weight: 2.5 },
+  { number: 64, name: "炙甘草湯", kana: "しゃかんぞうとう", weight: 3 },
+  { number: 65, name: "帰脾湯", kana: "きひとう", weight: 2.5 },
+  { number: 66, name: "参蘇飲", kana: "じんそいん", weight: 2.5 },
+  { number: 67, name: "女神散", kana: "にょしんさん", weight: 2.5 },
+  { number: 68, name: "芍薬甘草湯", kana: "しゃくやくかんぞうとう", weight: 2.5 },
+  { number: 69, name: "茯苓飲", kana: "ぶくりょういん", weight: 2.5 },
+  { number: 70, name: "香蘇散", kana: "こうそさん", weight: 2.5 },
+  { number: 71, name: "四物湯", kana: "しもつとう", weight: 2.5 },
+  { number: 72, name: "甘麦大棗湯", kana: "かんばくたいそうとう", weight: 2.5 },
+  { number: 73, name: "柴陥湯", kana: "さいかんとう", weight: 2.5 },
+  { number: 74, name: "調胃承気湯", kana: "ちょういじょうきとう", weight: 2.5 },
+  { number: 75, name: "四君子湯", kana: "しくんしとう", weight: 2.5 },
+  { number: 76, name: "竜胆瀉肝湯", kana: "りゅうたんしゃかんとう", weight: 2.5 },
+  { number: 77, name: "芎帰膠艾湯", kana: "きゅうききょうがいとう", weight: 3 },
+  { number: 78, name: "麻杏薏甘湯", kana: "まきょうよくかんとう", weight: 2.5 },
+  { number: 79, name: "平胃散", kana: "へいいさん", weight: 2.5 },
+  { number: 80, name: "柴胡清肝湯", kana: "さいこせいかんとう", weight: 2.5 },
+    { number: 81, name: "二陳湯", kana: "にちんとう", weight: 2.5 },
+  { number: 82, name: "桂枝人参湯", kana: "けいしにんじんとう", weight: 2.5 },
+  { number: 83, name: "抑肝散加陳皮半夏", kana: "よくかんさんかちんぴはんげ", weight: 2.5 },
+  { number: 84, name: "大黄甘草湯", kana: "だいおうかんぞうとう", weight: 2.5 },
+  { number: 85, name: "神秘湯", kana: "しんぴとう", weight: 2.5 },
+  { number: 86, name: "当帰飲子", kana: "とうきいんし", weight: 2.5 },
+  { number: 87, name: "六味丸", kana: "ろくみがん", weight: 2.5 },
+  { number: 88, name: "二朮湯", kana: "にじゅつとう", weight: 2.5 },
+  { number: 89, name: "治打撲一方", kana: "ぢだぼくいっぽう", weight: 2.5 },
+  { number: 90, name: "清肺湯", kana: "せいはいとう", weight: 3 },
+  { number: 91, name: "竹筎温胆湯", kana: "ちくじょうんたんとう", weight: 2.5 },
+  { number: 92, name: "滋陰至宝湯", kana: "じいんしほうとう", weight: 3 },
+  { number: 93, name: "滋陰降火湯", kana: "じいんこうかとう", weight: 2.5 },
+  { number: 95, name: "五虎湯", kana: "ごことう", weight: 2.5 },
+  { number: 96, name: "柴朴湯", kana: "さいぼくとう", weight: 2.5 },
+  { number: 97, name: "大防風湯", kana: "だいぼうふうとう", weight: 3.5 },
+  { number: 98, name: "黄耆建中湯", kana: "おうぎけんちゅうとう", weight: 3 },
+  { number: 99, name: "小建中湯", kana: "しょうけんちゅうとう", weight: 2.5 },
+  { number: 100, name: "大建中湯", kana: "だいけんちゅうとう", weight: 2.5 },
+    { number: 101, name: "升麻葛根湯", kana: "しょうまかっこんとう", weight: 2.5 },
+  { number: 102, name: "当帰湯", kana: "とうきとう", weight: 2.5 },
+  { number: 103, name: "酸棗仁湯", kana: "さんそうにんとう", weight: 2.5 },
+  { number: 104, name: "辛夷清肺湯", kana: "しんいせいはいとう", weight: 2.5 },
+  { number: 105, name: "通導散", kana: "つうどうさん", weight: 2.5 },
+  { number: 106, name: "温経湯", kana: "うんけいとう", weight: 2.5 },
+  { number: 107, name: "牛車腎気丸", kana: "ごしゃじんきがん", weight: 2.5 },
+  { number: 108, name: "人参養栄湯", kana: "にんじんようえいとう", weight: 3 },
+  { number: 109, name: "小柴胡湯加桔梗石膏", kana: "しょうさいことうかききょうせっこう", weight: 2.5 },
+  { number: 110, name: "立効散", kana: "りっこうさん", weight: 2.5 },
+  { number: 111, name: "清心蓮子飲", kana: "せいしんれんしいん", weight: 2.5 },
+  { number: 112, name: "猪苓湯合四物湯", kana: "ちょれいとうごうしもつとう", weight: 2.5 },
+  { number: 113, name: "三黄瀉心湯", kana: "さんおうしゃしんとう", weight: 2.5 },
+  { number: 114, name: "柴苓湯", kana: "さいれいとう", weight: 3 },
+  { number: 115, name: "胃苓湯", kana: "いれいとう", weight: 2.5 },
+  { number: 116, name: "茯苓飲合半夏厚朴湯", kana: "ぶくりょういんごうはんげこうぼくとう", weight: 2.5 },
+  { number: 117, name: "茵蔯五苓散", kana: "いんちんごれいさん", weight: 2.5 },
+  { number: 118, name: "苓姜朮甘湯", kana: "りょうきょうじゅつかんとう", weight: 2.5 },
+  { number: 119, name: "苓甘姜味辛夏仁湯", kana: "りょうかんきょうみしんげにんとう", weight: 2.5 },
+  { number: 120, name: "黄連湯", kana: "おうれんとう", weight: 2.5 },
+    { number: 121, name: "三物黄芩湯", kana: "さんもつおうごんとう", weight: 2.5 },
+  { number: 122, name: "排膿散及湯", kana: "はいのうさんきゅうとう", weight: 2.5 },
+  { number: 123, name: "当帰建中湯", kana: "とうきけんちゅうとう", weight: 2.5 },
+  { number: 124, name: "川芎茶調散", kana: "せんきゅうちゃちょうさん", weight: 2.5 },
+  { number: 125, name: "桂枝茯苓丸加薏苡仁", kana: "けいしぶくりょうがんかよくいにん", weight: 2.5 },
+  { number: 126, name: "麻子仁丸", kana: "ましにんがん", weight: 2.5 },
+  { number: 127, name: "麻黄附子細辛湯", kana: "まおうぶしさいしんとう", weight: 2.5 },
+  { number: 128, name: "啓脾湯", kana: "けいひとう", weight: 2.5 },
+  { number: 133, name: "大承気湯", kana: "だいじょうきとう", weight: 2.5 },
+  { number: 134, name: "桂枝加芍薬大黄湯", kana: "けいしかしゃくやくだいおうとう", weight: 2.5 },
+  { number: 135, name: "茵蔯蒿湯", kana: "いんちんこうとう", weight: 2.5 },
+  { number: 136, name: "清暑益気湯", kana: "せいしょえっきとう", weight: 2.5 },
+  { number: 137, name: "加味帰脾湯", kana: "かみきひとう", weight: 2.5 },
+  { number: 138, name: "桔梗湯", kana: "ききょうとう", weight: 2.5 }
+];
+
+let selectedKampo = "";
+
+// 選択中の漢方を表示
+function updateSelectedKampoDisplay() {
+  const display = document.getElementById("selectedKampoDisplay");
+  const number = document.getElementById("selectedKampoNumber");
+  const label = document.getElementById("selectedKampoLabel");
+
+  if (selectedKampo === null || selectedKampo === "") {
+    display.hidden = true;
+    return;
+  }
+
+  number.textContent = selectedKampo.number;
+  label.textContent = "ツムラ" + selectedKampo.name;
+
+  display.hidden = false;
+}
+
+// 漢方の選択を解除する
+function clearSelectedKampo() {
+  selectedKampo = null;
+  updateSelectedKampoDisplay();
+  selectedWeight = null;
+
+  document.querySelectorAll(".weight-button").forEach(function(button) {
+    button.disabled = false;
+    button.style.backgroundColor = "";
+    button.style.color = "";
+  });
+
+  updateDoseButtons();
+  totalPackets = null;
+  calculationDetails = null;
+  document.getElementById("result").textContent =
+    "ここに計算結果が表示されます。";
+}
+
+// 漢方の入力内容をすべてクリアする
+function clearAllKampo() {
+  selectedKampo = null;
+  updateSelectedKampoDisplay();
+  selectedWeight = null;
+
+  document.querySelectorAll(".weight-button").forEach(function(button) {
+    button.disabled = false;
+    button.style.backgroundColor = "";
+    button.style.color = "";
+  });
+
+  updateDoseButtons();
+  document.getElementById("days").value = "";
+  document.querySelectorAll("#dayButtons button").forEach(function(button) {
+    button.style.backgroundColor = "";
+    button.style.color = "";
+  });
+
+  totalPackets = null;
+  calculationDetails = null;
+  document.getElementById("result").textContent =
+    "ここに計算結果が表示されます。";
+
+  document.getElementById("kampoSearchInput").value = "";
+  const searchResults = document.getElementById("kampoSearchResults");
+  searchResults.innerHTML = "";
+  searchResults.dataset.selecting = "false";
+}
+
+// 漢方を検索
+function searchKampo() {
+
+  const input = document.getElementById("kampoSearchInput");
+  const results = document.getElementById("kampoSearchResults");
+
+  const keyword = input.value
+    .trim()
+    .normalize("NFKC")
+    .replace(/[\u30A1-\u30F6]/g, char =>
+      String.fromCharCode(char.charCodeAt(0) - 0x60)
+    );
+
+  results.innerHTML = "";
+
+  if (!keyword) return;
+
+  const matches = kampoData.filter(item => {
+    return (
+      item.name.includes(keyword) ||
+      item.kana.includes(keyword) ||
+      String(item.number).includes(keyword)
+    );
+  });
+
+  if (matches.length === 0) {
+    results.textContent = "該当する漢方がありません。";
+    return;
+  }
+
+  matches.forEach(item => {
+
+    const row = document.createElement("div");
+    row.className = "kampo-search-item";
+
+    const number = document.createElement("span");
+    number.className = "kampo-search-number";
+    number.textContent = item.number;
+
+    const name = document.createElement("span");
+    name.className = "kampo-search-name";
+
+    const kanji = document.createElement("span");
+    kanji.className = "kampo-search-kanji";
+    kanji.textContent = "ツムラ" + item.name;
+
+    const kana = document.createElement("span");
+    kana.className = "kampo-search-kana";
+    kana.textContent = item.kana;
+
+    name.append(kanji, kana);
+    row.append(number, name);
+
+    // 漢方をタップしたとき
+    row.addEventListener("click", () => {
+
+      // 二重タップを防止
+      if (results.dataset.selecting === "true") {
+        return;
+      }
+
+      results.dataset.selecting = "true";
+
+      // 選択した行を水色にする
+      row.classList.add("selected");
+
+      // 0.2秒後に選択を確定する
+      setTimeout(() => {
+
+        selectedKampo = item;
+
+        // 前に選択した重量をクリア
+        selectedWeight = null;
+
+        // 重量ボタンの色と無効状態をリセット
+        document.querySelectorAll(".weight-button").forEach(function(button) {
+          button.disabled = false;
+          button.style.backgroundColor = "";
+          button.style.color = "";
+        });
+
+        // 計算結果をクリア
+        totalPackets = null;
+        calculationDetails = null;
+
+        document.getElementById("result").textContent =
+          "ここに計算結果が表示されます。";
+
+        // 新しい漢方に切り替えたときは、以前の1日量を引き継がない
+        updateDoseButtons();
+
+        // 登録された重量に対応するボタンを探す
+        if (item.weight != null) {
+
+          const weightButton = Array.from(
+            document.querySelectorAll(".weight-button")
+          ).find(function(button) {
+            return Number(
+              button.textContent.replace("g", "")
+            ) === item.weight;
+          });
+
+          // 対応する重量を自動選択
+          if (weightButton) {
+            selectWeight(item.weight, weightButton);
+          }
+        }
+
+        // 選択した漢方名を表示
+        updateSelectedKampoDisplay();
+
+        // 計算画面へ切り替える
+        const calculateTab =
+          document.querySelectorAll(".kampo-mode-tab")[0];
+
+        switchKampoMode("calculate", calculateTab);
+
+        // 次回の検索に備えて選択状態を解除
+        results.dataset.selecting = "false";
+        row.classList.remove("selected");
+
+      }, 700);
+
+    });
+
+    results.appendChild(row);
+
+  });
+}
+  </script>
+
+</body>
+
+</html>
