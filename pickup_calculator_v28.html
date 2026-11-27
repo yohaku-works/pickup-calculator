@@ -1,0 +1,3232 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+ <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>ピックアップ計算</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
+
+<style>
+  /* タブ別テーマ。共通の濃淡ルールで管理する */
+  :root {
+    --kampo-bg: #f8fbf8;
+    --powder-bg: #f7fcfe;
+    --ptp-bg: #e6eae3;
+    --nutrition-bg: #fef4f4;
+
+    /* 漢方：淡いグリーンの濃淡（他タブも同じ役割を継承する設計） */
+    --tone-border: #cfdfd3;
+    --tone-border-strong: #c4d7c9;
+    --tone-accent: #638b70;
+    --tone-focus: #91c5a2;
+    --tone-selected: #e3f3e7;
+    --tone-selected-wash: rgba(145, 197, 162, 0.10);
+    --tone-icon-fill: #e5eee6;
+    --tone-disabled-bg: #f4f8f5;
+    --tone-disabled-text: #b8c9bd;
+    --tone-disabled-border: #e5ede7;
+    --tone-divider: #deebe1;
+    --tone-muted: #90a99a;
+    --tone-subtle: #a6baac;
+  }
+
+
+  body {
+    background-color: #fffffc;
+    color: #383c3c;
+    font-family: "Noto Sans JP", sans-serif;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 24px;
+    line-height: 1.7;
+  }
+
+  h1 {
+  font-size: 23px;
+  font-weight: 300;
+  text-align: center;
+  margin: 0 0 12px 0;
+  padding: 0;
+  width: 100%;
+}
+
+  h2 {
+    font-size: 20px;
+    font-weight: 300;
+    margin-top: 32px;
+  }
+
+
+  /* ボタン共通 */
+  button {
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 16px;
+  border: 1px solid var(--tone-border);
+  border-radius: 3px;
+  background-color: white;
+  color: #383c3c;
+  cursor: pointer;
+}
+
+  /* 1包の重量・1日量・処方日数のボタン */
+  .weight-button,
+  #doseButtons button,
+  #dayButtons button {
+    font-weight: 400;
+  }
+
+/* 漢方選択中、変更できない重量ボタン */
+.weight-button:disabled {
+  background-color: var(--tone-disabled-bg) !important;
+  color: var(--tone-disabled-text) !important;
+  border-color: var(--tone-disabled-border);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+  /* 1日量・処方日数を整列 */
+  #weightButtons,
+#doseButtons,
+#dayButtons {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+ /* 手入力欄 */
+#dailyDose,
+#days {
+  width: 80px;
+  max-width: 100%;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  text-align: right;
+  font-size: 18px;
+  border: none;
+  border-bottom: 1px solid var(--tone-border);
+  border-radius: 0;
+  background-color: transparent;
+  color: #383c3c;
+}
+
+
+
+/* 4色のインデックス */
+#categoryTabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+
+  padding-bottom: env(safe-area-inset-bottom);
+  background-color: transparent;
+}
+
+
+
+/* インデックス共通：白い仕切り線と上線 */
+.category-tab {
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 2px;
+
+  border: 0;
+  border-right: 1px solid #ffffff;
+  border-top: 1px solid #E0E0E0;
+  border-radius: 0;
+
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+}
+
+/* 一番右の外枠は表示しない */
+.category-tab:last-child {
+  border-right: none;
+}
+
+
+/* 下のタブの4色 */
+.kampo-tab {
+  background-color: var(--kampo-bg);
+}
+
+.ptp-tab {
+  background-color: #e6eae3;
+}
+
+.powder-tab {
+  background-color: var(--powder-bg);
+}
+
+.nutrition-tab {
+  background-color: #fef4f4;
+}
+
+/* 選択中のインデックス */
+
+.category-tab.active {
+  position: relative;
+  z-index: 2;
+  font-weight: 300;
+  border-top: 1px solid transparent;
+  border-bottom: none;
+  border-left: none;
+}
+
+
+/* ページとの境目をなくす */
+.category-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 3px;
+  background-color: inherit;
+}
+
+/* 漢方のページ */
+#kampo {
+  background-color: var(--kampo-bg);
+  border: none;
+  border-radius: 0;
+  padding: 16px;
+}
+
+/* 漢方の画面全体の背景 */
+body:has(#kampo:not([hidden])) {
+  background-color: var(--kampo-bg);
+}
+
+body:has(#ptp:not([hidden])) { background-color: var(--ptp-bg); }
+/* hidden属性を確実に反映 */
+#kampo[hidden] {
+  display: none;
+}
+
+
+/* v22: ホーム画面は結果の線画を使った、枠のないひし形メニュー */
+#homeMenu {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-template-rows:repeat(3,minmax(0,1fr));
+  width:100%; max-width:380px;
+  height:clamp(330px, 68vh, 540px);
+  height:clamp(330px, 68svh, 540px);
+  margin:0 auto;
+}
+body:has(#homeMenu:not([hidden])) {
+  min-height:100vh; min-height:100svh;
+  display:flex; flex-direction:column; justify-content:center;
+}
+#homeMenu .home-tile {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-width:0; min-height:48px; gap:12px; padding:8px 2px;
+  border:0; border-radius:0; background:transparent; box-shadow:none;
+  color:#383c3c; font:300 18px/1.5 "Noto Sans JP",sans-serif;
+  letter-spacing:.08em; -webkit-tap-highlight-color:transparent;
+}
+#homeMenu .home-tile > span { white-space:nowrap; }
+#homeMenu .home-art { display:flex; align-items:center; justify-content:center; width:100%; height:clamp(65px, 15svh, 112px); }
+#homeMenu .home-art svg { display:block; width:auto; height:100%; max-width:90%; max-height:100%; transform:none; }
+#homeMenu .home-kampo {grid-area:1/2/2/4; --tone-accent:#638b70;}
+#homeMenu .home-ptp {grid-area:2/1/3/3; --tone-accent:#3b5545;}
+#homeMenu .home-powder {grid-area:2/3/3/5; --tone-accent:#7299a8;}
+#homeMenu .home-nutrition {grid-area:3/2/4/4; --tone-accent:#9a6069;}
+#homeMenu .home-powder .home-art svg {height:80%;}
+#homeMenu .home-tile:focus-visible {outline:2px solid #8a9092;outline-offset:3px;}
+
+/* hidden属性があるときは非表示 */
+#homeMenu[hidden],
+#calculatorScreen[hidden] {
+  display: none;
+}
+
+
+
+/* 表示方法の切り替えタブ */
+#displaySwitch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  background-color: transparent;
+  border-bottom: 1px solid var(--tone-border);
+}
+
+/* タブの文字と下線 */
+.display-option {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 4px;
+  border: none;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background-color: transparent;
+  color: #87978b;
+  font-size: 14px;
+  font-weight: 400;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+/* 選択中のタブ */
+.display-option.active {
+  border-bottom-color: var(--tone-accent);
+  border-bottom-width: 1px;
+  background-color: transparent;
+  color: #383c3c;
+  font-weight: 300;
+}
+
+
+/* 計算結果のエリア */
+#resultArea {
+  margin-top: 20px;
+  padding: 14px;
+  background-color: #ffffff;
+  border-radius: 0;
+}
+
+/* =========================
+   漢方の計算結果アイコン
+========================= */
+
+
+
+.kampo-result-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  color: #383c3c;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.kampo-icon {
+  display: block;
+  width: 100%;
+  height: 44px;
+}
+
+/* 束と連 */
+.kampo-result-item:has(svg[viewBox="0 0 90 40"]) {
+  width: 100px;
+}
+
+/* 包 */
+.kampo-result-item:has(svg[viewBox="0 0 30 40"]) {
+  width: 42px;
+}
+
+/* 包のイラストを中央に配置 */
+.kampo-result-item:has(svg[viewBox="0 0 30 40"]) .kampo-icon {
+  width: 30px;
+  height: 40px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* 合計包数 */
+
+.kampo-packet-weight {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--tone-accent);
+}
+
+.kampo-result-details {
+  display: block;
+  font-size: 13px;
+  line-height: 1.9;
+  color: #383c3c;
+}
+
+@media (max-width: 380px) {
+  .kampo-result-icons {
+    gap: 8px;
+  }
+
+  .kampo-result-item:has(svg[viewBox="0 0 90 40"]) {
+    width: 85px;
+  }
+}
+
+/* 束と連のアイコンを縦向きにする */
+
+.kampo-result-item:has(svg[viewBox="0 0 90 40"]) .kampo-icon {
+  width: 90px;
+  height: 40px;
+  transform: rotate(90deg);
+  margin: 25px 0;
+}
+
+/* 計算結果のアイコンを均等に配置 */
+
+.kampo-result-icons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin: 42px auto 18px;
+}
+
+.kampo-result-item,
+.kampo-result-item:has(svg[viewBox="0 0 90 40"]),
+.kampo-result-item:has(svg[viewBox="0 0 30 40"]) {
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-self: center;
+}
+
+/* 計算結果の数字と単位 */
+
+/* 数字をアイコンの真下に配置 */
+
+.kampo-quantity {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  width: 100%;
+  position: relative;
+}
+
+/* 漢方の単位を数字の右下に添える */
+.kampo-unit {
+  position: absolute;
+  left: calc(50% + 14px);
+  bottom: 2px;
+}
+
+.kampo-number {
+  font-family: "Josefin Sans", sans-serif;
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1.2;
+  color: #383c3c;
+}
+
+
+
+/* =========================
+   処方箋風の確認欄
+========================= */
+
+.kampo-prescription {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+
+.kampo-prescription-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #383c3c;
+}
+
+.kampo-prescription-values {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  white-space: nowrap;
+  color: #383c3c;
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 13px;
+  font-weight: 300;
+}
+
+/* 1包あたりのg数 */
+
+.kampo-packet-weight {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--tone-accent);
+}
+
+/* 切り替えタブのアイコン */
+
+/* タブ全体をコンパクトにする */
+
+#displaySwitch .display-option {
+  padding: 4px 2px;
+  min-height: 38px;
+}
+
+/* アイコンを横に並べる */
+
+.display-icons {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 7px;
+  height: 30px;
+  transform: translateY(-8px);
+}
+
+/* すべてのアイコンに同じ幅を確保 */
+
+.display-icons .kampo-icon {
+  display: block;
+  width: 20px;
+  height: 26px;
+  margin: 0;
+  flex-shrink: 0;
+  transform: none;
+}
+
+/* 束と連は枠からはみ出さず縦向きにする */
+
+.display-icons svg[viewBox="0 0 90 40"] {
+  width: 54px;
+  height: 24px;
+  transform: rotate(90deg) scale(0.65);
+  transform-origin: center;
+  margin: 0 -17px;
+}
+
+#calculatorScreen {
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));
+}
+
+/* 数値入力欄の上下ボタンを非表示 */
+#dailyDose::-webkit-inner-spin-button,
+#dailyDose::-webkit-outer-spin-button,
+#days::-webkit-inner-spin-button,
+#days::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+#dailyDose,
+#days {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+/* 手入力欄の「その他」の文字 */
+#dailyDose::placeholder,
+#days::placeholder {
+  color: #474a4d;
+  font-weight: 300;
+  opacity: 1;
+}
+
+/* 手入力欄のカーソル */
+#dailyDose,
+#days {
+  caret-color: var(--tone-accent);
+}
+
+/* 手入力欄を選択したとき */
+#dailyDose:focus,
+#days:focus {
+  outline: none;
+  border-bottom: 2px solid var(--tone-focus);
+}
+
+/* 手入力欄のフォントを統一 */
+#dailyDose,
+#days {
+  font-family: "Noto Sans JP", sans-serif;
+}
+
+/* 計算ボタンのフォントを統一 */
+.weight-button,
+#doseButtons button,
+#dayButtons button {
+  font-family: "Noto Sans JP", sans-serif;
+}
+
+/* ホーム画面の背景 */
+body:has(#homeMenu:not([hidden])) {
+  background-color: #fdfdfd;
+}
+
+/* 計算結果の案内文 */
+#result {
+  font-weight: 300;
+  color: #8a9092;
+}
+
+/* 手入力欄を右寄せ */
+.manual-input-row {
+  text-align: right;
+}
+
+/* 漢方の結果：イラストと数字の中心を統一 */
+.kampo-result-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 漢方の合計包数 */
+.kampo-result-total {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 15px;
+  font-weight: 300;
+  color: var(--tone-accent);
+  margin-bottom: 8px;
+}
+
+/* 合計包数の数字 */
+.kampo-total-number {
+  font-family: "Josefin Sans", sans-serif;
+  font-size: 18px;
+  font-weight: 300;
+  margin-right: 4px;
+}
+
+/* 選択されていないタブの文字 */
+.category-tab:not(.active) {
+  color: #9a9e9d;
+}
+
+/* 漢方ページ内の横向きインデックス */
+#kampoModeTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--tone-border-strong);
+}
+
+.kampo-mode-tab {
+  padding: 12px 4px;
+  border: none;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+  color: #9a9e9d;
+}
+
+/* 選択中 */
+.kampo-mode-tab.active {
+  color: #383c3c;
+  border-bottom-color: var(--tone-accent);
+}
+
+/* 非表示の画面は確実に隠す */
+#kampoCalculate[hidden],
+#kampoSearch[hidden] {
+  display: none;
+}
+
+/* 漢方の検索欄 */
+#kampoSearchInput {
+  width: 100%;
+  height: 46px;
+  padding: 10px 12px;
+
+  border: 1px solid var(--tone-border-strong);
+  border-radius: 0;
+  background-color: #ffffff;
+
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+  color: #383c3c;
+}
+
+/* 検索欄も手入力欄とカーソル色を統一 */
+#kampoSearchInput {
+  caret-color: var(--tone-accent);
+}
+
+#kampoSearchInput:focus {
+  outline: none;
+  border-color: var(--tone-accent);
+}
+
+/* 検索結果 */
+#kampoSearchResults {
+  margin-top: 20px;
+}
+
+/* 検索結果の1行 */
+.kampo-search-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+
+  padding: 14px 8px;
+  border-bottom: 1px solid var(--tone-divider);
+
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+  color: #383c3c;
+}
+
+/* 漢方を選択したときの反応 */
+.kampo-search-item {
+  cursor: pointer;
+  transition: background-color 0.35s ease;
+}
+
+/* 選択された漢方に淡い水色のヴェールを重ねる */
+.kampo-search-item.selected {
+  background-color: var(--tone-selected-wash);
+}
+
+/* 丸で囲んだ番号 */
+.kampo-search-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  width: 36px;
+  height: 36px;
+
+  border: 1px solid var(--tone-accent);
+  border-radius: 50%;
+
+  font-family: "Josefin Sans", sans-serif;
+  font-size: 15px;
+  font-weight: 300;
+  color: var(--tone-accent);
+}
+
+/* 漢方名 */
+.kampo-search-name {
+  flex: 1;
+}
+
+/* 漢方名とふりがなを縦に並べる */
+.kampo-search-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 漢方名 */
+.kampo-search-kanji {
+  color: #383c3c;
+}
+
+/* ふりがな */
+.kampo-search-kana {
+  font-size: 11px;
+  font-weight: 300;
+  color: var(--tone-accent);
+}
+
+/* 選択中の漢方 */
+#selectedKampoDisplay:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 8px;
+  color: var(--tone-accent);
+}
+
+/* 漢方番号 */
+#selectedKampoNumber {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  width: 36px;
+  height: 36px;
+
+  border: 1px solid var(--tone-accent);
+  border-radius: 50%;
+
+  font-family: "Josefin Sans", sans-serif;
+  font-size: 15px;
+  font-weight: 300;
+}
+
+/* 漢方名 */
+#selectedKampoLabel {
+  flex: 1;
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+}
+
+/* 選択解除ボタン */
+#clearSelectedKampo {
+  border: none;
+  background: transparent;
+  color: var(--tone-subtle);
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 18px;
+  font-weight: 300;
+  cursor: pointer;
+}
+
+/* 計算結果の漢方番号と名前 */
+.kampo-prescription-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 青い丸の番号 */
+.kampo-prescription-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  width: 30px;
+  height: 30px;
+
+  border: 1px solid var(--tone-accent);
+  border-radius: 50%;
+
+  font-family: "Josefin Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--tone-accent);
+}
+
+/* 漢方名 */
+.kampo-prescription-label {
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 13px;
+  font-weight: 300;
+  color: #383c3c;
+  overflow-wrap: anywhere;
+}
+
+/* 漢方名と1日量を上揃えにする */
+.kampo-prescription {
+  align-items: flex-start;
+}
+
+/* 1日量と処方日数を少し下げる */
+.kampo-prescription-values {
+  transform: translateY(4px);
+}
+
+/* 切り替えタブの包だけを下に調整 */
+.display-icons svg[viewBox="0 0 30 40"] {
+  transform: translateY(6px);
+}
+
+/* すべてクリアボタンの配置 */
+.clear-all-area {
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
+  margin-bottom: 12px;
+}
+
+/* すべてクリアボタン */
+#clearAllButton {
+  min-height: 40px;
+  padding: 8px 20px;
+
+  background-color: transparent;
+  border: 1px solid var(--tone-border);
+  border-radius: 3px;
+
+  color: var(--tone-accent);
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 13px;
+  font-weight: 300;
+
+  cursor: pointer;
+}
+
+/* 押したときの反応 */
+#clearAllButton:active {
+  background-color: var(--tone-selected-wash);
+}
+
+/* 重量が未選択のときの1日量ボタン */
+#doseButtons button:disabled {
+  background-color: var(--tone-disabled-bg);
+  color: var(--tone-disabled-text);
+  border-color: var(--tone-disabled-border);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+/* ホーム画面だけタイトルとメニューの間隔を調整 */
+body:has(#homeMenu:not([hidden])) h1 { display:none; }
+
+
+/* 検索欄のクリアボタン */
+.kampo-search-field {
+  position: relative;
+}
+#kampoSearchInput {
+  box-sizing: border-box;
+  padding-right: 52px;
+}
+#kampoSearchInput::-webkit-search-cancel-button {
+  display: none;
+}
+#clearKampoSearch {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--tone-accent);
+  font-size: 20px;
+  font-weight: 300;
+}
+#clearKampoSearch[hidden] {
+  display: none;
+}
+
+/* 漢方ページ全体に左右の余白を作る */
+#kampo {
+  padding-left: 28px;
+  padding-right: 28px;
+}
+
+/* ボタンだけに設定していた余白をなくす */
+#doseButtons,
+#dayButtons {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/* スマホで画面が左右に動くのを防ぐ */
+html {
+  width: 100%;
+  overflow-x: clip;
+}
+
+body {
+  box-sizing: border-box;
+  width: 100%;
+  overflow-x: clip;
+}
+
+#calculatorScreen,
+#kampo {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+
+/* PTP：漢方と同じ設計言語 */
+#ptp { padding: 0 28px 24px; }
+#ptp[hidden], #ptpBasketFields[hidden], #ptpModeTabs[hidden] { display:none; }
+#ptp p.ptp-label { margin:24px 0 9px; font-size:15px; }
+.ptp-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.ptp-choices button { padding:8px 2px; min-width:0; }
+.ptp-choices button.active { background:var(--tone-selected); border-color:var(--tone-border-strong); }
+.ptp-custom { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin:10px 0 0; font-size:14px; }
+.ptp-custom input, #ptpBasketInput { box-sizing:border-box; width:80px; height:48px; border:0; border-bottom:1px solid var(--tone-border); border-radius:0; background:transparent; color:#383c3c; font-family:inherit; font-size:18px; padding:8px 10px; text-align:right; outline:none; }
+.ptp-custom input:focus, #ptpBasketInput:focus { border-bottom-color:var(--tone-accent); }
+.ptp-check { display:flex; align-items:center; gap:9px; margin-top:26px; font-size:14px; }
+.ptp-check input { width:18px; height:18px; accent-color:var(--tone-accent); }
+#ptpBasketFields { padding:12px 0 0 27px; }
+#ptpResultArea { margin-top:20px; padding:14px; text-align:center; background:#fff; }
+#ptpModeTabs { display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid var(--tone-border); margin:0; }
+.ptp-mode { min-height:38px; padding:4px 2px; border:0; border-bottom:1px solid transparent; border-radius:0; background:transparent; display:flex; align-items:center; justify-content:center; }
+.ptp-mode.active { border-bottom-color:var(--tone-accent); background:transparent; }
+.ptp-mode-icons { display:flex; align-items:center; justify-content:center; gap:7px; height:30px; }
+.ptp-mode-icons svg { width:23px; height:28px; }
+.ptp-mode-icons svg.ptp-mini-box { width:21px; }
+.ptp-mode-icons svg.ptp-mini-single { width:24px; }
+#ptpResult { min-height:110px; }
+.ptp-result-icons { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); justify-content:center; align-items:end; gap:8px; margin:42px auto 18px; }
+.ptp-result-icons.count-1 { grid-template-columns:1fr; }
+.ptp-result-icons.count-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.ptp-result-item { min-width:0; display:flex; flex-direction:column; align-items:center; }
+.ptp-icon { display:block; width:68px; height:82px; }
+.ptp-number-wrap { position:relative; display:flex; justify-content:center; align-items:baseline; width:100%; margin-top:7px; }
+.ptp-number { font-family:'Josefin Sans',sans-serif; font-size:28px; line-height:1.2; font-weight:300; }
+.ptp-unit { position:absolute; left:calc(50% + 14px); bottom:2px; font-size:10px; color:var(--tone-accent); white-space:nowrap; }
+.ptp-summary { color:var(--tone-accent); font-size:14px; margin:12px auto; line-height:2; }
+.ptp-summary strong { font-weight:400; color:#383c3c; }
+.ptp-prescription { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; margin-top:14px; text-align:left; font-size:13px; line-height:1.9; }
+.ptp-prescription-values { display:flex; flex-direction:column; align-items:flex-end; white-space:nowrap; gap:4px; font-weight:300; }
+.ptp-prescription-left { color:var(--tone-accent); }
+.ptp-hint { color:var(--tone-muted); font-size:13px; padding:20px 0; }
+.ptp-clear { display:block; margin:28px auto 12px; min-height:40px; padding:8px 20px; background:transparent; border:1px solid var(--tone-border); color:var(--tone-accent); font-size:13px; }
+@media(max-width:370px){#ptp{padding-left:12px;padding-right:12px}.ptp-result-icons{gap:4px}}
+
+
+/* PTP 仕上げ：漢方のタイポグラフィーと配置に合わせる */
+#ptp { --tone-selected:#cbdacb; --tone-border:#c4cec2; --tone-border-strong:#b5c3b4; --tone-accent:#3b5545; --tone-divider:#d9e1d7; }
+#ptp .ptp-choices button.active { background-color:var(--tone-selected); border-color:var(--tone-border-strong); }
+#ptp .ptp-custom input, #ptpBasketInput { border-bottom:1px solid #a7b6a6; -webkit-appearance:none; appearance:textfield; }
+#ptp input[type=number]::-webkit-inner-spin-button, #ptp input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+#ptp input[type=number] { -moz-appearance:textfield; }
+#ptp .ptp-result-icons { margin:42px auto 18px; gap:8px; align-items:end; }
+#ptp .ptp-icon { width:68px; height:82px; }
+#ptp .ptp-number-wrap { margin-top:0; }
+#ptp .ptp-number { font-family:'Josefin Sans',sans-serif; font-size:28px; font-weight:300; line-height:1.2; }
+#ptp .ptp-unit { font-family:'Noto Sans JP',sans-serif; font-size:10px; font-weight:300; }
+#ptp .ptp-summary { font-family:'Noto Sans JP',sans-serif; font-size:15px; font-weight:300; line-height:2; margin:20px auto 12px; }
+#ptp .ptp-summary .kampo-total-number { font-size:18px; }
+#ptp .ptp-prescription { margin-top:16px; font-size:13px; font-weight:300; }
+#ptp .ptp-prescription-values { font-family:'Noto Sans JP',sans-serif; font-size:13px; font-weight:300; }
+
+
+/* PTP: 漢方の入力部品と文字組みを共通化 */
+#ptp .ptp-choices button {
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: normal;
+  min-height: 48px;
+  padding: 10px 12px;
+}
+#ptp .ptp-custom {
+  margin: 16px 0;
+  gap: 8px;
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+#ptp .ptp-custom input {
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: normal;
+  width: 80px;
+  height: 48px;
+  padding: 8px 10px;
+}
+#ptp .ptp-custom input::placeholder {
+  color: #474a4d;
+  opacity: 1;
+  font-weight: 300;
+}
+/* SVGをタブの内側に収め、下線に重ねない */
+#ptp #ptpModeTabs { align-items: stretch; }
+#ptp .ptp-mode {
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 5px 8px 7px;
+  overflow: hidden;
+}
+#ptp .ptp-mode-icons {
+  height: 30px;
+  max-width: 100%;
+  gap: 6px;
+  align-items: center;
+  overflow: hidden;
+}
+#ptp .ptp-mode-icons svg,
+#ptp .ptp-mode-icons svg.ptp-mini-box,
+#ptp .ptp-mode-icons svg.ptp-mini-single {
+  display: block;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 27px;
+  max-height: 100%;
+  overflow: visible;
+}
+#ptp .ptp-result-item { gap: 8px; }
+#ptp .ptp-number-wrap { margin-top: 0; }
+
+
+/* PTP：未入力時の結果欄は漢方と同じ文字・配置 */
+#ptpResult { min-height:0; text-align:left; font-family:"Noto Sans JP",sans-serif; font-weight:300; color:#8a9092; }
+#ptpResult:has(.ptp-result-icons), #ptpResult:has(.ptp-summary) { color:#383c3c; }
+#ptpResultArea { text-align:left; }
+/* チェックボックスを角丸なしの細い正方形に */
+#ptp .ptp-check input[type="checkbox"] {
+  -webkit-appearance:none; appearance:none;
+  width:16px; height:16px; min-width:16px;
+  margin:0; border:1px solid #9cae9e; border-radius:0;
+  background:transparent; position:relative; cursor:pointer;
+}
+#ptp .ptp-check input[type="checkbox"]:checked { background:#cbdacb; border-color:#3b5545; }
+#ptp .ptp-check input[type="checkbox"]:checked::after {
+  content:""; position:absolute; width:7px; height:4px;
+  border-left:1px solid #3b5545; border-bottom:1px solid #3b5545;
+  transform:rotate(-45deg); left:3px; top:4px;
+}
+#ptp .ptp-check input[type="checkbox"]:focus-visible { outline:2px solid var(--tone-accent); outline-offset:3px; }
+#ptp .ptp-check { gap:10px; font-weight:300; }
+/* 漢方の「すべてクリア」と同じ寸法・書体・余白 */
+#ptp .clear-all-area { display:flex; justify-content:center; margin-top:28px; margin-bottom:12px; }
+#ptp .ptp-clear {
+  display:block; margin:0; min-height:40px; padding:8px 20px;
+  background:transparent; border:1px solid var(--tone-border); border-radius:3px;
+  color:var(--tone-accent); font-family:"Noto Sans JP",sans-serif;
+  font-size:13px; font-weight:300; cursor:pointer;
+}
+#ptp .ptp-clear:active { background:var(--tone-selected-wash); }
+
+/* PTP結果の文字色と合計配置を漢方に統一 */
+#ptp .ptp-summary {
+  width:100%;
+  text-align:center;
+}
+#ptp .ptp-number,
+#ptp .ptp-prescription-values {
+  color:#383c3c;
+}
+
+/* カゴ差し引き時：漢方の合計欄と同じ文字組み */
+#ptp .ptp-summary-basket {
+  display:block;
+  width:100%;
+  text-align:center;
+  font-family:"Noto Sans JP",sans-serif;
+  font-size:15px;
+  font-weight:300;
+  line-height:2;
+  margin:20px auto 12px;
+}
+#ptp .ptp-summary-basket .kampo-total-number {
+  font-family:"Josefin Sans",sans-serif;
+  font-size:18px;
+  font-weight:300;
+  margin-right:4px;
+}
+
+/* PTP：未入力案内の文字を15pxに */
+#ptp #ptpResult {
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 15px;
+  font-weight: 300;
+  line-height: 1.7;
+  letter-spacing: normal;
+  color: #8a9092;
+}
+/* PTP：切り替えイラストを一回り大きく、タブ内に収める */
+#ptp #ptpModeTabs .ptp-mode {
+  height: 52px;
+  min-height: 52px;
+  padding: 5px 6px 8px;
+  overflow: hidden;
+}
+#ptp #ptpModeTabs .ptp-mode-icons {
+  height: 38px;
+  gap: 7px;
+  overflow: hidden;
+}
+#ptp #ptpModeTabs .ptp-mode-icons svg,
+#ptp #ptpModeTabs .ptp-mode-icons svg.ptp-mini-box,
+#ptp #ptpModeTabs .ptp-mode-icons svg.ptp-mini-single {
+  width: 27px;
+  height: 36px;
+  max-height: 36px;
+  flex: 0 0 auto;
+}
+/* カゴの入力もほかの手入力と同じ配置・文字サイズに */
+#ptp #ptpBasketFields .ptp-custom {
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+}
+
+/* 栄養剤：淡いローズ系。既存の漢方・PTPと同じ余白・文字組み */
+body:has(#nutrition:not([hidden])) { background-color:#fef4f4; }
+#nutrition { padding:0 28px 24px; --tone-border:#e6cfd1; --tone-border-strong:#dcbfc3; --tone-accent:#9a6069; --tone-selected:#f4dfe2; --tone-muted:#b58d94; }
+#nutrition[hidden], #nutritionBoxRow[hidden] { display:none; }
+#nutrition .nutrition-label { margin:24px 0 9px; font-size:15px; }
+.nutrition-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.nutrition-choices button { min-width:0; min-height:48px; padding:9px 3px; font-family:'Noto Sans JP',sans-serif; font-size:15px; font-weight:400; }
+.nutrition-choices button.active { background:var(--tone-selected); border-color:var(--tone-border-strong); }
+#nutritionDrugChoices { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#nutritionDrugChoices button { font-size:13px; }
+.nutrition-custom { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin:16px 0; font-size:16px; }
+.nutrition-custom input { width:88px; height:48px; box-sizing:border-box; padding:8px 10px; border:0; border-bottom:1px solid var(--tone-border); border-radius:0; background:transparent; font-family:inherit; font-size:18px; text-align:right; outline:none; appearance:textfield; }
+.nutrition-custom input:focus { border-bottom-color:var(--tone-accent); }
+.nutrition-custom input::-webkit-inner-spin-button, .nutrition-custom input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+#nutritionResultArea { margin-top:20px; padding:14px; background:#fff; }
+#nutritionResult { font-size:15px; font-weight:300; color:#8a9092; line-height:1.7; }
+.nutrition-icons { display:flex; justify-content:center; align-items:flex-end; gap:24px; margin:26px auto 18px; }
+.nutrition-item { flex:0 1 110px; min-width:0; display:flex; flex-direction:column; align-items:center; gap:0; text-align:center; }
+.nutrition-illustration { height:94px; width:100%; display:flex; justify-content:center; align-items:flex-end; }
+.nutrition-icon { display:block; width:86px; height:auto; max-width:100%; max-height:94px; flex-shrink:0; }
+/* 缶・パウチ本体のみ80%に縮小。箱のサイズ・形・底辺位置は維持 */
+.nutrition-unit-icon { width:68.8px; max-height:75.2px; }
+/* 缶のイラストだけ底辺を微調整。サイズ・形・数字の位置は変更しない */
+.nutrition-unit-icon[viewBox="486 85 132 225"] { transform:translateY(-3px); }
+.nutrition-quantity { position:relative; display:flex; align-items:baseline; justify-content:center; width:100%; margin-top:8px; }
+.nutrition-number { font-family:'Josefin Sans',sans-serif; font-size:28px; font-weight:300; color:#383c3c; line-height:1.2; }
+.nutrition-unit { position:absolute; left:calc(50% + 14px); bottom:2px; font-size:10px; color:var(--tone-accent); white-space:nowrap; }
+.nutrition-summary { margin:16px auto; text-align:center; color:var(--tone-accent); font-size:15px; }
+.nutrition-summary .kampo-total-number { font-size:18px; }
+.nutrition-detail { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-top:16px; font-size:13px; line-height:1.9; }
+.nutrition-detail-left { color:var(--tone-accent); }
+.nutrition-detail-right { text-align:right; white-space:nowrap; color:#383c3c; }
+.nutrition-hint { font-size:13px; color:var(--tone-muted); }
+#nutrition .nutrition-clear { display:block; margin:0; min-height:40px; padding:8px 20px; border:1px solid var(--tone-border); border-radius:3px; background:transparent; color:var(--tone-accent); font-size:13px; font-weight:300; }
+@media(max-width:370px) { #nutrition { padding-left:12px; padding-right:12px; } .nutrition-icons { gap:10px; } }
+
+
+/* 散剤の画面背景をタブと同じ水色にする */
+body:has(#powder:not([hidden])) { background-color:var(--powder-bg); }
+
+/* タブごとの手入力カーソル色（漢方は既存設定を維持） */
+#ptp input[type="number"] { caret-color:#3b5545; }
+#nutrition input[type="number"] { caret-color:#9a6069; }
+#powder input[type="number"] { caret-color:#7299a8; }
+
+/* 散剤専用：漢方の入力デザインを踏襲 */
+#powder {padding:0 28px 24px; --tone-border:#cadfe7; --tone-border-strong:#bad2dc; --tone-accent:#7299a8; --tone-selected:#e2f1f6; --tone-muted:#91aeb9; color:#383c3c; font-weight:300;}
+#powder .powder-label {font-size:15px; margin:30px 0 18px; font-weight:300;}
+#powder .powder-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+#powder .powder-choices button {min-width:0;min-height:51px;background:#fff;border:1px solid var(--tone-border);border-radius:3px;color:#383c3c;font:400 17px 'Noto Sans JP',sans-serif;cursor:pointer;}
+#powder .powder-choices button.active {background:var(--tone-selected);border-color:var(--tone-border-strong);}
+#powder .powder-choices button:disabled {background:#f4f9fb;color:#b6cbd2;border-color:#e5eff2;cursor:default;}
+#powder .powder-custom {display:flex;align-items:center;justify-content:flex-end;gap:12px;margin:22px 0 24px;font-size:15px;}
+#powder .powder-custom input {width:90px;min-height:45px;box-sizing:border-box;border:0;border-bottom:1px solid var(--tone-border);border-radius:0;background:transparent;color:#383c3c;font:300 18px 'Noto Sans JP',sans-serif;text-align:right;outline:0;}
+#powder .powder-custom input:focus {border-bottom-color:var(--tone-accent);}
+/* 散剤の数値欄：上下ボタンをなくし、他タブと同じ「その他」の濃さに */
+#powder input[type="number"] { -webkit-appearance:none; appearance:textfield; -moz-appearance:textfield; }
+#powder input[type="number"]::-webkit-inner-spin-button,
+#powder input[type="number"]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+#powder .powder-custom input::placeholder { color:#474a4d; opacity:1; font-weight:300; }
+#powder .powder-check {display:flex;align-items:center;gap:10px;margin:28px 0 18px;font-size:14px;color:#666;}
+#powder .powder-check input {width:18px;height:18px;accent-color:var(--tone-accent);}
+#powder #powderBundleFields[hidden],#powder[hidden] {display:none!important;}
+#powder .powder-bundle-row {justify-content:flex-start;margin:0 0 24px;}
+#powder .powder-bundle-row input {margin-left:auto;}
+#powderResultArea {background:#fff;padding:26px 15px 24px;margin-top:24px;min-height:100px;}
+#powderResult {text-align:center;}
+#powder .powder-icons {display:flex;justify-content:center;align-items:flex-end;gap:34px;}
+#powder .powder-item {width:120px;max-width:48%;display:flex;flex-direction:column;align-items:center;}
+#powder .powder-svg {width:96px;height:83px;display:block;overflow:visible;}
+#powder .powder-count {font:300 28px 'Josefin Sans',sans-serif;color:#383c3c;margin-top:9px;white-space:nowrap;}
+#powder .powder-unit {font:300 11px 'Noto Sans JP',sans-serif;color:var(--tone-accent);margin-left:4px;}
+#powder .powder-total {color:var(--tone-accent);font-size:15px;margin:20px 0 16px;}
+#powder .powder-detail {display:flex;justify-content:space-between;gap:12px;text-align:left;font-size:13px;line-height:2;}
+#powder .powder-detail-left {color:var(--tone-accent);}
+#powder .powder-detail-right {text-align:right;}
+#powder .powder-hint {font-size:13px;color:var(--tone-muted);line-height:1.8;}
+#powder .powder-clear {display:block;margin:28px auto 12px;min-height:40px;padding:8px 20px;border:1px solid var(--tone-border);border-radius:3px;background:transparent;color:var(--tone-accent);font-family:"Noto Sans JP",sans-serif;font-size:13px;font-weight:300;cursor:pointer;}
+@media(max-width:370px){#powder{padding-left:12px;padding-right:12px}#powder .powder-icons{gap:10px}}
+
+
+/* v9: 4タブ共通「その他」文字のみ細く淡いグレー。下線色・太さは維持 */
+#dailyDose::placeholder, #days::placeholder,
+#ptp input[type="number"]::placeholder,
+#powder input[type="number"]::placeholder,
+#nutrition input[type="number"]::placeholder {
+  color:#a3a5a6; opacity:1; font-weight:300;
+}
+/* 散剤：チェックボックスをPTPと同じ細線の四角に */
+#powder .powder-check input[type="checkbox"] {
+  -webkit-appearance:none; appearance:none;
+  width:16px; height:16px; min-width:16px; margin:0;
+  border:1px solid var(--tone-muted); border-radius:0;
+  background:transparent; position:relative; cursor:pointer;
+}
+#powder .powder-check input[type="checkbox"]:checked {
+  background:var(--tone-selected); border-color:var(--tone-accent);
+}
+#powder .powder-check input[type="checkbox"]:checked::after {
+  content:""; position:absolute; width:7px; height:4px;
+  border-left:1px solid var(--tone-accent); border-bottom:1px solid var(--tone-accent);
+  transform:rotate(-45deg); left:3px; top:4px;
+}
+#powder .powder-check input[type="checkbox"]:focus-visible {
+  outline:2px solid var(--tone-accent); outline-offset:3px;
+}
+/* 結果未入力時の案内文を栄養剤に合わせる */
+#powderResultArea { padding:14px; min-height:0; margin-top:20px; }
+#powderResult { font-size:15px; font-weight:300; color:#8a9092; line-height:1.7; text-align:left; }
+#powderResult:has(.powder-icons) { color:#383c3c; text-align:center; }
+/* 数字を各イラストの中央真下へ */
+#powder .powder-item { text-align:center; }
+#powder .powder-count { width:100%; text-align:center; }
+
+/* v10: 「その他」の細さを保ち、文字色だけ濃いグレーへ */
+#dailyDose::placeholder, #days::placeholder,
+#ptp input[type="number"]::placeholder,
+#powder input[type="number"]::placeholder,
+#nutrition input[type="number"]::placeholder {
+  color:#777b7c; opacity:1; font-weight:300;
+}
+/* v10: 散剤の結果案内を他タブに近い落ち着いたグレーで読みやすく */
+#powder .powder-hint {
+  margin:0; font-size:15px; font-weight:300; line-height:1.7;
+  color:#8a9092; text-align:left;
+}
+/* v10: イラストと数値の中心を同じ軸に固定する。単位は数字の右側に配置 */
+#powder .powder-icons { align-items:flex-start; }
+#powder .powder-item { flex:0 1 120px; width:120px; display:flex; flex-direction:column; align-items:center; }
+#powder .powder-svg { flex:none; margin-left:auto; margin-right:auto; }
+#powder .powder-count {
+  position:relative; display:block; box-sizing:border-box;
+  width:96px; margin:9px auto 0; text-align:center; line-height:1.25;
+}
+#powder .powder-unit {
+  position:absolute; left:calc(50% + 15px); bottom:3px;
+  margin-left:0; white-space:nowrap;
+}
+
+/* v11: 散剤の結果イラスト上の余白を栄養剤（14px + 26px）と揃える */
+#powder .powder-icons { margin:26px auto 18px; }
+/* v11: PTPのイラストは共通の高さのまま、バラの絵柄のみ底辺を揃える */
+#ptp .ptp-result-item .ptp-icon[viewBox="0 0 55 74"] { overflow:visible; }
+/* 漢方のg数は処方情報の左列に入れるため、中央寄せを解除 */
+#result .kampo-prescription-name .kampo-packet-weight {
+  margin-top:4px; text-align:left; font-size:12px; font-weight:300;
+  color:var(--tone-accent);
+}
+
+
+/* v12: 漢方名と包重量を縦に積み、名前未選択でも包重量を左下に残す */
+#result .kampo-prescription-name {
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start;
+  gap:0; min-width:0;
+}
+#result .kampo-prescription-heading {
+  display:flex; align-items:center; gap:8px; max-width:100%; min-width:0;
+}
+#result .kampo-prescription-name .kampo-packet-weight {
+  display:block; margin-top:4px; text-align:left; align-self:flex-start;
+}
+/* v12: 栄養剤のパウチは缶と同じ高さから描画を始める（数量は動かさない） */
+#nutrition .nutrition-icon[viewBox="0 0 110 77"],
+#nutrition .nutrition-unit-icon[viewBox="140 78 160 232"] {
+  transform:translateY(-13px);
+}
+/* v12: 散剤の入力済み数字・単位は他タブと同じ読みやすい太さに */
+#powder .powder-custom, #powder .powder-bundle-row {font-weight:400;}
+#powder .powder-custom input {font-weight:400;}
+#powder .powder-custom input::placeholder {font-weight:300;}
+
+/* v16: 4タブの手入力欄の単位を共通スタイルで統一。
+   親要素のフォント指定に依存せず、文字の描画条件を一致させる。
+   数値・プレースホルダー・下線・イラスト・計算ロジックは変更しない。 */
+.manual-unit {
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.7;
+  letter-spacing: normal;
+  font-variant-numeric: normal;
+  white-space: nowrap;
+}
+
+
+/* v17: MEMO drawer (independent of all calculator results) */
+#memoDrawer { position:fixed; z-index:1000; right:0; top:0; height:100dvh; height:100vh; width:80vw; box-sizing:border-box; background:#fdfdfd; border-left:1px solid #dce4dd; box-shadow:none; transform:translateX(100%); transition:transform .27s ease; color:#383c3c; font-family:"Noto Sans JP",sans-serif; }
+#memoDrawer.memo-open { transform:translateX(0); }
+#memoHandle { position:absolute; right:100%; top:62%; transform:translateY(-50%); width:32px; height:104px; min-height:0; padding:0; border:1px solid #dce4dd; border-right:0; border-radius:7px 0 0 7px; background:#fdfdfd; color:#544a47; box-shadow:none; display:flex; align-items:center; justify-content:center; touch-action:pan-y; }
+#memoHandle span { display:block; transform:rotate(-90deg); font:400 13px/1 "Josefin Sans",sans-serif; letter-spacing:2px; white-space:nowrap; }
+#memoDrawer .memo-inner { height:100%; box-sizing:border-box; overflow-y:auto; padding:28px 18px max(32px, env(safe-area-inset-bottom)); }
+#memoDrawer .memo-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; }
+#memoDrawer .memo-heading strong { font:400 19px/1.5 "Noto Sans JP",sans-serif; letter-spacing:2px; }
+#memoDrawer .memo-clear { border:0; background:transparent; color:#777e78; min-height:34px; font:400 13px "Noto Sans JP",sans-serif; padding:4px 8px; }
+#memoDrawer .memo-line { display:flex; align-items:flex-start; gap:10px; padding:8px 0; }
+#memoDrawer .memo-check { -webkit-appearance:none; appearance:none; flex:0 0 auto; width:16px; height:16px; min-width:16px; margin:8px 0 0; border:1px solid #8a9092; border-radius:0; background:transparent; position:relative; cursor:pointer; }
+#memoDrawer .memo-check:checked { background:#e3e7e8; border-color:#8a9092; }
+#memoDrawer .memo-check:checked::after { content:""; position:absolute; width:7px; height:4px; border-left:1px solid #8a9092; border-bottom:1px solid #8a9092; transform:rotate(-45deg); left:3px; top:4px; }
+#memoDrawer .memo-check:focus-visible { outline:2px solid #8a9092; outline-offset:3px; }
+/* MEMO is available only after choosing a calculator category. */
+body:has(#homeMenu:not([hidden])) #memoDrawer { visibility:hidden; }
+#memoDrawer .memo-text { flex:1; width:100%; min-width:0; min-height:34px; resize:none; overflow:hidden; border:0; outline:0; border-radius:0; padding:3px 0; background:transparent; color:#383c3c; font:400 15px/1.65 "Noto Sans JP",sans-serif; overflow-wrap:anywhere; }
+#memoDrawer .memo-line.memo-done .memo-text { color:#8a9092; }
+#memoDrawer .memo-add { display:flex; align-items:center; gap:9px; border:0; background:transparent; color:#7b897f; padding:10px 0; min-height:38px; font:400 14px "Noto Sans JP",sans-serif; }
+#memoDrawer .memo-add span { font-size:22px; font-weight:300; line-height:1; }
+#memoDrawer .memo-empty { color:#9ba69d; font-size:13px; margin:0 0 12px; }
+@media (prefers-reduced-motion:reduce) { #memoDrawer { transition:none; } }
+
+
+/* v23 — layout only; existing result artwork and calculation rules retained */
+h1 {display:none!important;}
+body {height:100vh;height:100dvh;min-height:0;overflow:hidden; padding-top:0;padding-bottom:0;}
+body:has(#homeMenu:not([hidden])) {min-height:0;justify-content:flex-end;}
+#homeMenu {box-sizing:border-box;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));width:90%;max-width:320px;height: min(44dvh, 330px); margin:0 auto max(4dvh, env(safe-area-inset-bottom));gap:0;}
+#homeMenu .home-kampo {grid-area:1/1/2/2;}
+#homeMenu .home-ptp {grid-area:1/2/2/3;}
+#homeMenu .home-powder {grid-area:2/1/3/2;}
+#homeMenu .home-nutrition {grid-area:2/2/3/3;}
+#homeMenu .home-art {height:clamp(48px,10.5dvh,100px);}
+#homeMenu .home-tile {gap:10px;padding:4px 2px;}
+#calculatorScreen:not([hidden]) {display:flex; flex-direction:column;height:100%;padding:0 0 calc(52px + env(safe-area-inset-bottom));min-height:0;}
+#calculatorScreen > :is(#kampo,#ptp,#powder,#nutrition):not([hidden]) {display:flex;flex-direction:column;flex:1;min-height:0;padding-top:0;padding-bottom:0;}
+#kampoCalculate:not([hidden]) {display:flex;flex-direction:column;flex:1;min-height:0;}
+#kampoModeTabs {margin-bottom:12px;flex:none;}
+#kampoSearch:not([hidden]) {overflow-y:auto;min-height:0;flex:1;}
+.v23-result-zone {flex:0 0 auto;min-height: min(44dvh, 370px);max-height:60dvh;overflow-y:auto;display:flex;flex-direction:column;justify-content:flex-start;box-sizing:border-box;padding-bottom:8px;}
+.v23-result-zone > :is(#resultArea,#ptpResultArea,#powderResultArea,#nutritionResultArea) {flex:none;}
+#calculatorScreen .v23-result-zone .clear-all-area {justify-content:flex-end;margin:8px 0 0;flex:none;}
+.v23-input-zone {flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;padding:0 0 20px;scrollbar-width:thin;}
+.v23-field {margin:0 0 18px;}
+.v23-field-head {display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:48px;margin-bottom:6px;}
+#calculatorScreen .v23-field-head > p {margin:0;font-size:15px;flex:1;}
+#calculatorScreen .v23-field-head > :is(.manual-input-row,.ptp-custom,.powder-custom,.nutrition-custom) {display:flex;align-items:center;gap:5px;margin:0;flex:none;white-space:nowrap;}
+#calculatorScreen .v23-field-head input {width:80px;}
+#calculatorScreen .v23-field-head .manual-unit {font-size:16px;}
+.category-tab:not(.active) {border-top:0;}
+#memoDrawer {height:100vh;height:100dvh;}
+#memoHandle {background:transparent;border:0;box-shadow:none;color:#8a9092;width:32px;}
+@media(max-height:650px){.v23-result-zone{min-height:0;max-height:58dvh;}}
+
+
+/* v24 — refinement for scrollbars, dog-ear clear, and tighter inputs */
+.v23-result-zone,
+.v23-input-zone {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(138,144,146,0.42) transparent;
+  scrollbar-gutter: stable both-edges;
+}
+.v23-result-zone::-webkit-scrollbar,
+.v23-input-zone::-webkit-scrollbar {
+  width: 10px;
+}
+.v23-result-zone::-webkit-scrollbar-track,
+.v23-input-zone::-webkit-scrollbar-track {
+  background: transparent;
+}
+.v23-result-zone::-webkit-scrollbar-thumb,
+.v23-input-zone::-webkit-scrollbar-thumb {
+  background: rgba(138,144,146,0.38);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.v23-result-zone::-webkit-scrollbar-thumb:hover,
+.v23-input-zone::-webkit-scrollbar-thumb:hover {
+  background: rgba(138,144,146,0.52);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.v23-input-zone {
+  padding: 0 14px 28px 0;
+}
+.v23-result-zone {
+  position: relative;
+  padding: 0 12px 18px 0;
+  margin-bottom: 10px;
+}
+.v23-result-zone::after {
+  content: "";
+  display: block;
+  flex: 0 0 14px;
+}
+#calculatorScreen .v23-field-head > :is(.manual-input-row,.ptp-custom,.powder-custom,.nutrition-custom) {
+  gap: 2px;
+}
+#calculatorScreen .v23-field-head input {
+  width: 70px;
+}
+#dailyDose,
+#days,
+#ptp .ptp-custom input,
+#powder .powder-custom input,
+#nutrition .nutrition-custom input,
+#ptpBasketInput {
+  padding-right: 3px;
+}
+#ptpBasketFields .ptp-custom { display:flex; align-items:center; gap:2px; }
+#ptpBasketInput { width:70px; }
+#calculatorScreen .v23-field-head .manual-unit,
+#calculatorScreen .ptp-custom .manual-unit,
+#calculatorScreen .powder-custom .manual-unit,
+#calculatorScreen .nutrition-custom .manual-unit {
+  margin-left: 0;
+}
+.clear-all-area {
+  display: none !important;
+}
+#resultArea,
+#ptpResultArea,
+#powderResultArea,
+#nutritionResultArea {
+  position: relative;
+}
+.dogear-clear {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 42px;
+  height: 42px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0 0 3px 0;
+  background: transparent;
+  cursor: pointer;
+  z-index: 3;
+  touch-action: none;
+}
+.dogear-clear::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  background: linear-gradient(135deg, rgba(255,255,255,0) 46%, rgba(138,144,146,0.13) 47%, rgba(138,144,146,0.22) 100%);
+  border-right: 1px solid rgba(138,144,146,0.35);
+  border-bottom: 1px solid rgba(138,144,146,0.35);
+}
+.dogear-clear::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 11px;
+  height: 11px;
+  border-top: 1px solid rgba(138,144,146,0.55);
+  border-left: 1px solid rgba(138,144,146,0.55);
+  transform: rotate(45deg);
+}
+.dogear-clear:hover::before {
+  background: linear-gradient(135deg, rgba(255,255,255,0) 43%, rgba(138,144,146,0.18) 44%, rgba(138,144,146,0.28) 100%);
+}
+.dogear-clear.is-peeling::before,
+.dogear-clear:active::before {
+  background: linear-gradient(135deg, rgba(255,255,255,0) 40%, rgba(138,144,146,0.20) 41%, rgba(138,144,146,0.34) 100%);
+}
+
+
+/* v25 — calmer dog-ear, fixed empty result height, softer scrollbar, kampo tab relocation */
+#homeMenu .home-kampo .home-art svg {
+  transform: scale(0.9);
+  transform-origin: center center;
+}
+
+#resultArea,
+#ptpResultArea,
+#powderResultArea,
+#nutritionResultArea {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 270px;
+  padding-bottom: 34px;
+}
+#result,
+#ptpResult,
+#powderResult,
+#nutritionResult {
+  flex: 1 1 auto;
+  min-height: 176px;
+}
+#result:has(.kampo-result-icons),
+#ptpResult:has(.ptp-result-icons),
+#powderResult:has(.powder-icons),
+#nutritionResult:has(.nutrition-icons) {
+  min-height: 176px;
+}
+
+.v23-result-zone,
+.v23-input-zone {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(138,144,146,0.22) transparent;
+}
+.v23-result-zone::-webkit-scrollbar,
+.v23-input-zone::-webkit-scrollbar {
+  width: 6px;
+}
+.v23-result-zone::-webkit-scrollbar-track,
+.v23-input-zone::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 16px;
+}
+.v23-result-zone::-webkit-scrollbar-thumb,
+.v23-input-zone::-webkit-scrollbar-thumb {
+  background: rgba(138,144,146,0.18);
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+.v23-result-zone::-webkit-scrollbar-thumb:hover,
+.v23-input-zone::-webkit-scrollbar-thumb:hover {
+  background: rgba(138,144,146,0.28);
+}
+
+.dogear-clear {
+  right: 8px;
+  bottom: 8px;
+  width: 24px;
+  height: 24px;
+}
+.dogear-clear::before {
+  inset: auto 0 0 auto;
+  width: 18px;
+  height: 18px;
+  clip-path: none;
+  background: linear-gradient(135deg, transparent 46%, rgba(138,144,146,0.42) 47%, rgba(138,144,146,0.42) 50%, transparent 51%);
+  border-right: 1px solid rgba(138,144,146,0.42);
+  border-bottom: 1px solid rgba(138,144,146,0.42);
+}
+.dogear-clear::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 9px;
+  height: 9px;
+  border-top: 1px solid rgba(138,144,146,0.42);
+  border-left: 1px solid rgba(138,144,146,0.42);
+  transform: none;
+}
+.dogear-clear:hover::before,
+.dogear-clear.is-peeling::before,
+.dogear-clear:active::before {
+  background: linear-gradient(135deg, transparent 46%, rgba(138,144,146,0.56) 47%, rgba(138,144,146,0.56) 50%, transparent 51%);
+}
+#kampoModeTabs {
+  margin-top: 6px;
+  margin-bottom: 18px;
+}
+#kampoSearch {
+  padding-top: 2px;
+}
+
+
+/* v26: paper surface and gesture. */
+.paper-surface {position:relative;isolation:isolate;--paper-edge:var(--tone-bg,#dce4dd);--paper-line:1;}
+.paper-front {display:flex;flex-direction:column;flex:1;min-height:0;position:relative;}
+.paper-fold {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;overflow:visible;}
+.paper-handle {position:absolute;width:48px;height:48px;min-height:0;padding:0;border:0;background:transparent!important;box-shadow:none;touch-action:none;z-index:6;border-radius:0;}
+.paper-turn {bottom:0;right:0;cursor:grab;}
+.paper-undo {top:0;left:0;cursor:grab;}
+.paper-handle[hidden] {display:none!important;}
+.paper-handle:focus-visible {outline:1px solid #87978b;outline-offset:-3px;}
+.paper-surface.paper-moving .paper-front {pointer-events:none;}
+.paper-surface.paper-moving .paper-handle {cursor:grabbing;}
+#resultArea,#ptpResultArea,#powderResultArea,#nutritionResultArea {min-height:clamp(295px,43dvh,365px);padding-bottom:38px;}
+.paper-result .paper-front {min-height:inherit;min-height:0;}
+.paper-result .paper-front > :is(#result,#ptpResult,#powderResult,#nutritionResult) {flex:1;}
+.paper-result .paper-front > .paper-empty {display:flex;align-items:flex-end;justify-content:center;text-align:center!important;padding:0 3px 12px;box-sizing:border-box;}
+#memoDrawer .memo-inner {display:flex;flex-direction:column;overflow:visible;padding-bottom:max(24px,env(safe-area-inset-bottom));}
+#memoDrawer .memo-inner .paper-front {flex:1;min-height:0;}
+#memoDrawer .memo-heading {flex:none;padding-left:18px;}
+#memoItems {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
+#memoDrawer .memo-add {flex:none;align-self:flex-start;margin:8px 48px 0 0;}
+#memoClear[hidden] {display:none!important;}
+#memoDrawer .paper-surface {--paper-edge:#dce4dd;}
+#memoDrawer .paper-undo {width:52px;height:52px;}
+#memoDrawer .paper-turn {bottom:max(0px,env(safe-area-inset-bottom));}
+@media(max-height:650px){.paper-result{min-height:270px!important;}}
+
+/* v27: phone-first fixed layout and safe paper gestures */
+html {height:100%;overflow:hidden;overscroll-behavior:none;}
+body {position:fixed;top:var(--vv-top,0px);left:50%;transform:translateX(-50%);width:100%;height:var(--vv-height,100dvh);max-width:480px;overflow:hidden;overscroll-behavior:none;}
+/* Fixed descendants must remain viewport-relative: center body without transform. */
+body {left:0;right:0;transform:none;margin-inline:auto;}
+#homeMenu {margin-bottom:max(14dvh,calc(env(safe-area-inset-bottom) + 24px));}
+#calculatorScreen,#kampo,#kampoCalculate,#kampoSearch,.v23-result-zone,.v23-input-zone {min-width:0;max-width:100%;}
+#calculatorScreen {overflow:hidden;}
+#categoryTabs {position:absolute;left:0;right:0;bottom:0;}
+#calculatorScreen:not([hidden]) {box-sizing:border-box;}
+#calculatorScreen > :is(#kampo,#ptp,#powder,#nutrition):not([hidden]) {min-width:0;overflow:hidden;}
+.v23-result-zone {min-height:0;max-height: min(58dvh,calc(var(--vv-height,100dvh) * .58));overflow-x:hidden;overscroll-behavior:contain;padding:0 4px 5px 0;margin-bottom:6px;scrollbar-gutter:auto;}
+.v23-result-zone::after {display:none;}
+.v23-input-zone {overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;padding:8px 4px 22px 0;scrollbar-gutter:auto;}
+.v23-input-zone.v27-fade,#kampoSearchResults.v27-fade {mask-image:linear-gradient(to bottom,transparent 0,#000 17px);-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 17px);}
+#kampoModeTabs {flex:none;margin:4px 0 8px;}
+#kampoModeTabs .kampo-mode-tab {border-radius:0;box-shadow:none;border-top:0;}
+#selectedKampoDisplay:not([hidden]) {flex:none;min-width:0;padding:2px 4px;gap:8px;}
+#selectedKampoNumber {width:30px;height:30px;}
+#selectedKampoLabel {min-width:0;overflow-wrap:anywhere;}
+#clearSelectedKampo {min-height:44px;min-width:44px;padding:0;}
+#kampoSearch:not([hidden]) {display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0 0 12px;}
+#kampoSearchResults {flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;margin:0 0 12px;}
+.kampo-search-field {flex:none;margin:0;}
+#kampoSearchInput,#memoDrawer .memo-text {font-size:16px;}
+#calculatorScreen input[type=number] {font-size: max(16px,1rem);}
+#memoDrawer {top:var(--vv-top,0px);bottom:auto;height:calc(var(--vv-height,100dvh) - max(36px,calc(env(safe-area-inset-bottom) + 12px)));width:80vw;max-width:480px;overflow:visible;overscroll-behavior:none;background:#fdfdfd;}
+#memoDrawer .memo-inner {overflow:hidden;padding-bottom:12px;touch-action:none;}
+#memoDrawer .memo-heading {padding-left:18px;}
+#memoItems {overflow:hidden;overscroll-behavior:none;}
+#memoDrawer .memo-add {margin-right:64px;}
+#memoDrawer .paper-turn {bottom:0;right:0;}
+#memoHandle {background:#fdfdfd;border:1px solid #dce4dd;border-right:0;border-radius:5px 0 0 5px;width:28px;height:92px;color:#7d8981;}
+.paper-handle {width:62px;height:62px;}
+#memoDrawer .paper-undo {width:62px;height:62px;}
+.paper-fold {overflow:hidden;}
+/* When the keyboard is up, retain a useful search list and safe memo entry space. */
+body.v27-keyboard #categoryTabs {visibility:hidden;}
+body.v27-keyboard #calculatorScreen:not([hidden]) {padding-bottom:0;}
+body.v27-keyboard .v23-result-zone {max-height:35%;}
+body.v27-keyboard #memoDrawer {height:var(--vv-height,100dvh);}
+body.v27-keyboard #memoDrawer .paper-turn {visibility:hidden;}
+
+
+/* v28: quiet touch feedback and safe-area colors */
+#kampoModeTabs .kampo-mode-tab {background:transparent!important;-webkit-tap-highlight-color:transparent;}
+body:has(#kampoSearch:not([hidden])) #categoryTabs {display:none;}
+body:has(#kampoSearch:not([hidden])) #calculatorScreen:not([hidden]) {padding-bottom: max(100px,18dvh);}
+body.v27-keyboard:has(#kampoSearch:not([hidden])) #calculatorScreen:not([hidden]) {padding-bottom:12px;}
+#categoryTabs {padding-bottom:0;}
+#categoryTabs .category-tab {padding-bottom:calc(8px + env(safe-area-inset-bottom));min-height:calc(52px + env(safe-area-inset-bottom));}
+#memoDrawer {height:calc(var(--vv-height,100dvh) - max(90px,calc(env(safe-area-inset-bottom) + 64px)));}
+body.v27-keyboard #memoDrawer {height:var(--vv-height,100dvh);}
+#memoDrawer .memo-inner {border-bottom:1px solid #dce4dd;}
+.paper-surface,.paper-surface * {-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+.paper-surface textarea,.paper-surface input {-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;}
+.paper-handle {width:70px;height:70px;-webkit-tap-highlight-color:transparent;}
+#memoDrawer .paper-undo {width:70px;height:70px;}
+.v23-input-zone,.v23-result-zone,#kampoSearchResults {scrollbar-width:none;}
+.v23-input-zone::-webkit-scrollbar,.v23-result-zone::-webkit-scrollbar,#kampoSearchResults::-webkit-scrollbar {display:none;}
+.quiet-scroll {position:absolute;width:2px;border-radius:4px;background:rgba(120,132,124,.24);pointer-events:none;z-index:8;opacity:0;transition:opacity .25s;}
+
+</style>
+
+
+
+</head>
+
+<body>
+  <h1>ピックアップ計算</h1>
+
+<div id="homeMenu">
+
+  <button type="button"
+          class="home-tile home-kampo"
+          onclick="openCalculator('漢方')">
+    <div class="home-art" aria-hidden="true"></div><span>漢方</span>
+  </button>
+
+  <button type="button"
+          class="home-tile home-ptp"
+          onclick="openCalculator('PTPシート')">
+    <div class="home-art" aria-hidden="true"></div><span>PTP</span>
+  </button>
+
+  <button type="button"
+          class="home-tile home-powder"
+          onclick="openCalculator('散剤')">
+    <div class="home-art" aria-hidden="true"></div><span>散剤</span>
+  </button>
+
+  <button type="button"
+          class="home-tile home-nutrition"
+          onclick="openCalculator('栄養剤')">
+    <div class="home-art" aria-hidden="true"></div><span>栄養剤</span>
+  </button>
+
+</div>
+
+<div id="calculatorScreen" hidden>
+  
+<div id="categoryTabs">
+
+  <button type="button"
+          class="category-tab kampo-tab active"
+          onclick="selectType('漢方')">
+    漢方
+  </button>
+
+  <button type="button"
+          class="category-tab ptp-tab"
+          onclick="selectType('PTPシート')">
+    PTP
+  </button>
+
+  <button type="button"
+          class="category-tab powder-tab"
+          onclick="selectType('散剤')">
+    散剤
+  </button>
+
+  <button type="button"
+          class="category-tab nutrition-tab"
+          onclick="selectType('栄養剤')">
+    栄養剤
+  </button>
+
+</div>
+
+
+<div id="kampo">
+
+  <!-- 漢方ページ内の切り替え -->
+ <div id="kampoModeTabs">
+  <button type="button"
+          class="kampo-mode-tab active"
+          onclick="switchKampoMode('calculate', this)">
+    計算
+  </button>
+
+  <button type="button"
+          class="kampo-mode-tab"
+          onclick="switchKampoMode('search', this)">
+    漢方を検索
+  </button>
+</div>
+
+<!-- 選択中の漢方 -->
+<div id="selectedKampoDisplay" hidden>
+  <span id="selectedKampoNumber"></span>
+  <span id="selectedKampoLabel"></span>
+  <button type="button"
+        id="clearSelectedKampo"
+        aria-label="漢方の選択を解除"
+        onclick="clearSelectedKampo()">
+  ×
+</button>
+</div>
+
+<div id="kampoCalculate">
+
+  <p>1包あたりのg数</p>
+
+  <div id="weightButtons">
+    <button type="button" class="weight-button" onclick="selectWeight(2.5, this)">2.5g</button>
+    <button type="button" class="weight-button" onclick="selectWeight(3, this)">3g</button>
+    <button type="button" class="weight-button" onclick="selectWeight(3.5, this)">3.5g</button>
+  </div>
+
+ 
+   
+<p>1日量</p>
+
+<div id="doseButtons">
+  <button type="button" disabled>—</button>
+  <button type="button" disabled>—</button>
+  <button type="button" disabled>—</button>
+</div>
+
+<p class="manual-input-row">
+  <input type="number" inputmode="decimal" id="dailyDose"
+         placeholder="その他"
+         min="0" step="any"
+         oninput="clearDoseButtonSelection(); updateKampoResult()"> <span class="manual-unit">g</span>
+</p>
+    
+
+<p>処方日数</p>
+
+<div id="dayButtons">
+  <button type="button" onclick="selectDays(14)">14日</button>
+  <button type="button" onclick="selectDays(21)">21日</button>
+  <button type="button" onclick="selectDays(28)">28日</button>
+  <button type="button" onclick="selectDays(35)">35日</button>
+  <button type="button" onclick="selectDays(42)">42日</button>
+  <button type="button" onclick="selectDays(49)">49日</button>
+  <button type="button" onclick="selectDays(56)">56日</button>
+</div>
+
+<p class="manual-input-row">
+  <input type="number" inputmode="numeric" id="days"
+         placeholder="その他"
+         min="1" step="1"
+         oninput="updateKampoResult()"> <span class="manual-unit">日</span>
+</p>
+
+
+
+
+<div id="resultArea">
+
+ <div id="displaySwitch">
+
+  <button type="button"
+          class="display-option active"
+          aria-label="束・連・包"
+          onclick="changeDisplay('strips')">
+    <span class="display-icons" data-mode="strips"></span>
+  </button>
+
+  <button type="button"
+          class="display-option"
+          aria-label="束・包"
+          onclick="changeDisplay('packets')">
+    <span class="display-icons" data-mode="packets"></span>
+  </button>
+
+</div>
+
+   <div id="result">ここに計算結果が表示されます。</div>
+
+</div>
+
+<!-- すべてクリア -->
+<div class="clear-all-area">
+  <button
+    type="button"
+    id="clearAllButton"
+    onclick="clearAllKampo()">
+    すべてクリア
+  </button>
+</div>
+
+<!-- 計算画面ここまで -->
+</div>
+
+<!-- 漢方検索画面 -->
+<div id="kampoSearch" hidden>
+
+  <div class="kampo-search-field">
+    <input
+      type="search"
+      id="kampoSearchInput"
+      placeholder="漢字・ひらがな・番号で検索"
+      autocomplete="off"
+      oninput="searchKampo()"
+    >
+    <button type="button" id="clearKampoSearch"
+            aria-label="検索文字を消す"
+            onclick="clearKampoSearch()" hidden>×</button>
+  </div>
+
+  <div id="kampoSearchResults"></div>
+
+</div>
+
+</div>
+
+</div>
+
+
+
+<div id="ptp" hidden>
+  <p class="ptp-label">1シートの数</p>
+  <div class="ptp-choices" id="ptpSheetChoices">
+    <button type="button" onclick="ptpChoose('sheet',10,this)">10</button>
+    <button type="button" onclick="ptpChoose('sheet',14,this)">14</button>
+    <button type="button" onclick="ptpChoose('sheet',21,this)">21</button>
+  </div>
+  <label class="ptp-custom"><input id="ptpSheetInput" type="number" inputmode="numeric" min="1" step="1" placeholder="その他" oninput="ptpManual('sheet')"> <span class="manual-unit">個</span></label>
+
+  <p class="ptp-label">1箱の数</p>
+  <div class="ptp-choices" id="ptpBoxChoices">
+    <button type="button" onclick="ptpChoose('box',100,this)">100</button>
+    <button type="button" onclick="ptpChoose('box',140,this)">140</button>
+    <button type="button" onclick="ptpChoose('box',210,this)">210</button>
+  </div>
+  <label class="ptp-custom"><input id="ptpBoxInput" type="number" inputmode="numeric" min="1" step="1" placeholder="その他" oninput="ptpManual('box')"> <span class="manual-unit">個</span></label>
+
+  <p class="ptp-label">1日量</p>
+  <div class="ptp-choices" id="ptpDoseChoices">
+    <button type="button" onclick="ptpChoose('dose',1,this)">1</button>
+    <button type="button" onclick="ptpChoose('dose',2,this)">2</button>
+    <button type="button" onclick="ptpChoose('dose',3,this)">3</button>
+    <button type="button" onclick="ptpChoose('dose',4,this)">4</button>
+    <button type="button" onclick="ptpChoose('dose',6,this)">6</button>
+    <button type="button" onclick="ptpChoose('dose',8,this)">8</button>
+  </div>
+  <label class="ptp-custom"><input id="ptpDoseInput" type="number" inputmode="decimal" min="0" step="any" placeholder="その他" oninput="ptpManual('dose')"> <span class="manual-unit">個</span></label>
+
+  <p class="ptp-label">処方日数</p>
+  <div class="ptp-choices" id="ptpDaysChoices">
+    <button type="button" onclick="ptpChoose('days',14,this)">14日</button>
+    <button type="button" onclick="ptpChoose('days',21,this)">21日</button>
+    <button type="button" onclick="ptpChoose('days',28,this)">28日</button>
+    <button type="button" onclick="ptpChoose('days',35,this)">35日</button>
+    <button type="button" onclick="ptpChoose('days',42,this)">42日</button>
+    <button type="button" onclick="ptpChoose('days',49,this)">49日</button>
+    <button type="button" onclick="ptpChoose('days',56,this)">56日</button>
+    <button type="button" onclick="ptpChoose('days',63,this)">63日</button>
+    <button type="button" onclick="ptpChoose('days',84,this)">84日</button>
+  </div>
+  <label class="ptp-custom"><input id="ptpDaysInput" type="number" inputmode="numeric" min="1" step="1" placeholder="その他" oninput="ptpManual('days')"> <span class="manual-unit">日</span></label>
+
+  <label class="ptp-check"><input type="checkbox" id="ptpBasketToggle" onchange="ptpToggleBasket()">カゴにある数を差し引く</label>
+  <div id="ptpBasketFields" hidden><label class="ptp-custom">カゴにある数 <input id="ptpBasketInput" type="number" inputmode="numeric" min="0" step="1" placeholder="" oninput="ptpUpdate()"> <span class="manual-unit">個</span></label></div>
+
+  <div id="ptpResultArea">
+    <div id="ptpModeTabs">
+      <button type="button" class="ptp-mode active" onclick="ptpSetMode(0)"></button>
+      <button type="button" class="ptp-mode" onclick="ptpSetMode(1)"></button>
+    </div>
+    <div id="ptpResult" aria-live="polite">ここに計算結果が表示されます。</div>
+  </div>
+  <div class="clear-all-area"><button type="button" class="ptp-clear" onclick="ptpClear()">すべてクリア</button></div>
+</div>
+
+
+
+<div id="powder" hidden>
+  <p class="powder-label">1包あたりのg数</p>
+  <div class="powder-choices" id="powderWeightChoices">
+    <button type="button" onclick="powderChoose('weight',0.5,this)">0.5g</button>
+    <button type="button" onclick="powderChoose('weight',1,this)">1g</button>
+    <button type="button" onclick="powderChoose('weight',1.5,this)">1.5g</button>
+    <button type="button" onclick="powderChoose('weight',2,this)">2g</button>
+    <button type="button" onclick="powderChoose('weight',3,this)">3g</button>
+  </div>
+  <label class="powder-custom"><input id="powderWeightInput" type="number" inputmode="decimal" min="0" step="any" placeholder="その他" oninput="powderManual('weight')"> <span class="manual-unit">g</span></label>
+  <p class="powder-label">1日量</p>
+  <div class="powder-choices" id="powderDoseChoices"><button disabled>—</button><button disabled>—</button><button disabled>—</button></div>
+  <label class="powder-custom"><input id="powderDoseInput" type="number" inputmode="decimal" min="0" step="any" placeholder="その他" oninput="powderManual('dose')"> <span class="manual-unit">g</span></label>
+  <p class="powder-label">処方日数</p>
+  <div class="powder-choices" id="powderDaysChoices">
+    <button type="button" onclick="powderChoose('days',14,this)">14日</button><button type="button" onclick="powderChoose('days',21,this)">21日</button><button type="button" onclick="powderChoose('days',28,this)">28日</button>
+    <button type="button" onclick="powderChoose('days',35,this)">35日</button><button type="button" onclick="powderChoose('days',42,this)">42日</button><button type="button" onclick="powderChoose('days',49,this)">49日</button><button type="button" onclick="powderChoose('days',56,this)">56日</button>
+  </div>
+  <label class="powder-custom"><input id="powderDaysInput" type="number" inputmode="numeric" min="1" step="1" placeholder="その他" oninput="powderManual('days')"> <span class="manual-unit">日</span></label>
+  <label class="powder-check"><input type="checkbox" id="powderBundleToggle" onchange="powderToggleBundle()">束単位で計算する</label>
+  <div id="powderBundleFields" hidden><label class="powder-custom powder-bundle-row">1束あたりの包数<input id="powderBundleInput" type="number" inputmode="numeric" min="1" step="1" placeholder="その他" oninput="powderUpdate()"> <span class="manual-unit">包</span></label></div>
+  <div id="powderResultArea"><div id="powderResult" aria-live="polite">ここに計算結果が表示されます。</div></div>
+  <div class="clear-all-area"><button type="button" class="powder-clear" onclick="powderClear()">すべてクリア</button></div>
+</div>
+
+<div id="nutrition" hidden>
+  <p class="nutrition-label">薬品名</p>
+  <div class="nutrition-choices" id="nutritionDrugChoices">
+    <button type="button" data-drug="inoras125" onclick="nutritionSelectDrug(this)">イノラス 125mL</button>
+    <button type="button" data-drug="inoras187" onclick="nutritionSelectDrug(this)">イノラス 187.5mL</button>
+    <button type="button" data-drug="racol" onclick="nutritionSelectDrug(this)">ラコールNF 200mL</button>
+    <button type="button" data-drug="enevo" onclick="nutritionSelectDrug(this)">エネーボ 250mL</button>
+    <button type="button" data-drug="ensureH" onclick="nutritionSelectDrug(this)">エンシュア・H 250mL</button>
+    <button type="button" data-drug="ensureL" onclick="nutritionSelectDrug(this)">エンシュア・リキッド 250mL</button>
+  </div>
+  <div id="nutritionBoxRow" hidden>
+    <p class="nutrition-label">1箱の入り数</p>
+    <label class="nutrition-custom"><input id="nutritionBoxInput" type="number" inputmode="numeric" min="1" step="1" placeholder="その他" oninput="nutritionUpdate()"> <span class="manual-unit">袋</span></label>
+    <p class="nutrition-hint">イノラス125mLの箱入り数は未確認のため、入力してください。</p>
+  </div>
+  <p class="nutrition-label">1日量</p>
+  <div class="nutrition-choices" id="nutritionDoseChoices"></div>
+  <label class="nutrition-custom"><input id="nutritionDoseInput" type="number" inputmode="decimal" min="0" step="any" placeholder="その他" oninput="nutritionManual('dose')"> <span class="manual-unit">mL</span></label>
+  <p class="nutrition-label">処方日数</p>
+  <div class="nutrition-choices" id="nutritionDaysChoices">
+    <button type="button" onclick="nutritionChoose('days',14,this)">14日</button>
+    <button type="button" onclick="nutritionChoose('days',21,this)">21日</button>
+    <button type="button" onclick="nutritionChoose('days',28,this)">28日</button>
+    <button type="button" onclick="nutritionChoose('days',35,this)">35日</button>
+    <button type="button" onclick="nutritionChoose('days',42,this)">42日</button>
+    <button type="button" onclick="nutritionChoose('days',49,this)">49日</button>
+    <button type="button" onclick="nutritionChoose('days',56,this)">56日</button>
+    <button type="button" onclick="nutritionChoose('days',63,this)">63日</button>
+    <button type="button" onclick="nutritionChoose('days',84,this)">84日</button>
+  </div>
+  <label class="nutrition-custom"><input id="nutritionDaysInput" type="number" inputmode="numeric" min="1" step="1" placeholder="その他" oninput="nutritionManual('days')"> <span class="manual-unit">日</span></label>
+  <div id="nutritionResultArea"><div id="nutritionResult" aria-live="polite">ここに計算結果が表示されます。</div></div>
+  <div class="clear-all-area"><button type="button" class="nutrition-clear" onclick="nutritionClear()">すべてクリア</button></div>
+</div>
+
+
+<!-- 1 patient = 1 memo; content is not automatically used in calculations. -->
+<aside id="memoDrawer" aria-label="MEMO" aria-expanded="false">
+  <button id="memoHandle" type="button" aria-label="MEMOを開く" aria-controls="memoDrawer" aria-expanded="false"><span>MEMO</span></button>
+  <div class="memo-inner">
+    <div class="memo-heading"><strong>MEMO</strong><button type="button" class="memo-clear" id="memoClear">クリア</button></div>
+    <div id="memoItems"></div>
+    <button type="button" class="memo-add" id="memoAdd"><span aria-hidden="true">＋</span> 項目を追加</button>
+  </div>
+</aside>
+
+  <script>
+
+// 散剤：1包・束を共通の分包袋で表現する
+const powderValues={weight:null,dose:null,days:null};
+function powderCap(key){return key[0].toUpperCase()+key.slice(1);}
+function powderChoose(key,value,button){
+  powderValues[key]=value;
+  document.getElementById('powder'+powderCap(key)+'Input').value=String(value);
+  document.querySelectorAll('#powder'+powderCap(key)+'Choices button').forEach(b=>b.classList.toggle('active',b===button));
+  if(key==='weight')powderRefreshDose();
+  powderUpdate();
+}
+function powderManual(key){
+  const raw=document.getElementById('powder'+powderCap(key)+'Input').value;
+  powderValues[key]=raw===''?null:Number(raw);
+  document.querySelectorAll('#powder'+powderCap(key)+'Choices button').forEach(b=>b.classList.remove('active'));
+  if(key==='weight')powderRefreshDose();
+  powderUpdate();
+}
+function powderRefreshDose(){
+  powderValues.dose=null;
+  document.getElementById('powderDoseInput').value='';
+  const weight=powderValues.weight;
+  document.querySelectorAll('#powderDoseChoices button').forEach((b,i)=>{
+    b.classList.remove('active');
+    const valid=Number.isFinite(weight)&&weight>0;
+    b.disabled=!valid;
+    b.textContent=valid?`${Number((weight*(i+1)).toFixed(6))}g`:'—';
+    b.onclick=valid?()=>powderChoose('dose',Number((weight*(i+1)).toFixed(6)),b):null;
+  });
+}
+function powderToggleBundle(){
+  const checked=document.getElementById('powderBundleToggle').checked;
+  document.getElementById('powderBundleFields').hidden=!checked;
+  powderUpdate();
+}
+function powderIcon(bundle){
+  // 1包と1束は同一の分包袋。束のみ半透明の太い縦帯を重ねる。
+  return `<svg class="powder-svg" viewBox="0 0 120 100" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--tone-accent)" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M7 8 H113 V30 L108 35 L113 40 V92 H7 Z"/>
+      <rect x="19" y="19" width="82" height="62" rx="9"/>
+    </g>
+    ${bundle?'<rect x="35" y="8" width="50" height="84" fill="var(--tone-accent)" fill-opacity="0.13" stroke="var(--tone-accent)" stroke-width="1.1" stroke-opacity="0.55"/>':''}
+  </svg>`;
+}
+function powderUpdate(){
+  const out=document.getElementById('powderResult');
+  const {weight,dose,days}=powderValues;
+  if(![weight,dose,days].every(v=>Number.isFinite(v)&&v>0)){
+    out.innerHTML='ここに計算結果が表示されます。';return;
+  }
+  if(!Number.isInteger(days)){out.innerHTML='<p class="powder-hint">処方日数を整数で入力してください。</p>';return;}
+  const total=(dose/weight)*days;
+  if(!Number.isFinite(total)||Math.abs(total-Math.round(total))>1e-7){
+    out.innerHTML='<p class="powder-hint">包数が整数になりません。1包あたりのg数と1日量を確認してください。</p>';return;
+  }
+  const packets=Math.round(total);
+  const useBundle=document.getElementById('powderBundleToggle').checked;
+  let bundleSize=null, bundles=0,loose=packets;
+  if(useBundle){
+    const raw=document.getElementById('powderBundleInput').value;
+    bundleSize=Number(raw);
+    if(raw===''||!Number.isInteger(bundleSize)||bundleSize<1){
+      out.innerHTML='<p class="powder-hint">1束あたりの包数を入力してください。</p>';return;
+    }
+    bundles=Math.floor(packets/bundleSize);loose=packets%bundleSize;
+  }
+  const items=useBundle?[{count:bundles,unit:'束',bundle:true},{count:loose,unit:'包',bundle:false}]:[{count:packets,unit:'包',bundle:false}];
+  const icons='<div class="powder-icons">'+items.map(i=>`<div class="powder-item">${powderIcon(i.bundle)}<div class="powder-count">${i.count}<span class="powder-unit">${i.unit}</span></div></div>`).join('')+'</div>';
+  const left=`1包 ${weight}g${useBundle?`<br>1束 ${bundleSize}包`:''}`;
+  out.innerHTML=icons+`<div class="powder-total">合計 ${packets}包</div><div class="powder-detail"><div class="powder-detail-left">${left}</div><div class="powder-detail-right">1日量 ${dose}g<br>${days}日分</div></div>`;
+}
+function powderClear(){
+  for(const key of Object.keys(powderValues)){
+    powderValues[key]=null;
+    document.getElementById('powder'+powderCap(key)+'Input').value='';
+    document.querySelectorAll('#powder'+powderCap(key)+'Choices button').forEach(b=>b.classList.remove('active'));
+  }
+  document.getElementById('powderBundleToggle').checked=false;
+  document.getElementById('powderBundleFields').hidden=true;
+  document.getElementById('powderBundleInput').value='';
+  powderRefreshDose();powderUpdate();
+}
+
+
+
+// PTP：選択値と手入力を同じ状態で管理
+const ptpValues = {sheet:null,box:null,dose:null,days:null};
+let ptpMode = 0;
+function ptpChoose(key,value,button){
+  ptpValues[key]=value;
+  document.getElementById('ptp'+ptpCap(key)+'Input').value=String(value);
+  document.querySelectorAll('#ptp'+ptpCap(key)+'Choices button').forEach(b=>b.classList.toggle('active',b===button));
+  ptpUpdate();
+}
+function ptpCap(key){return key.charAt(0).toUpperCase()+key.slice(1);}
+function ptpManual(key){
+  const raw=document.getElementById('ptp'+ptpCap(key)+'Input').value;
+  ptpValues[key]=raw===''?null:Number(raw);
+  document.querySelectorAll('#ptp'+ptpCap(key)+'Choices button').forEach(b=>b.classList.remove('active'));
+  ptpUpdate();
+}
+function ptpToggleBasket(){
+  const checked=document.getElementById('ptpBasketToggle').checked;
+  const input=document.getElementById('ptpBasketInput');
+  document.getElementById('ptpBasketFields').hidden=!checked;
+  input.value='';
+  ptpUpdate();
+}
+function ptpSetMode(mode){ptpMode=mode;ptpUpdate();}
+function ptpIcon(kind){
+  const common='fill="none" stroke="var(--tone-accent)" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="round"';
+  if(kind==='box')return `<svg class="ptp-icon" viewBox="0 0 55 74" aria-hidden="true"><g ${common}><path d="M9 10 H39 V70 H9 Z"/><path d="M39 10 L47 5 V65 L39 70"/><path d="M9 10 L17 5 H47 L39 10"/><path d="M20 10 A4 4 0 0 0 28 10" stroke-dasharray="1.5 2"/></g></svg>`;
+  if(kind==='sheet'){
+    let circles='';for(let r=0;r<5;r++)for(let c=0;c<2;c++)circles+=`<circle cx="${20+c*15}" cy="${17+r*12}" r="3.5"/>`;
+    return `<svg class="ptp-icon" viewBox="0 0 55 74" aria-hidden="true"><g ${common}><rect x="9" y="9" width="37" height="64" rx="3"/>${circles}</g></svg>`;
+  }
+  return `<svg class="ptp-icon" viewBox="0 0 55 74" aria-hidden="true"><g ${common} transform="translate(0 13)"><circle cx="16" cy="49" r="11"/><path d="M16 38 V60"/><rect x="31" y="23" width="15" height="37" rx="7.5"/><path d="M31 42 H46"/></g></svg>`;
+}
+// 漢方と同じく、未入力時もイラストタブと案内文を表示する。
+function ptpShowEmptyResult(){
+  const tabs=document.getElementById('ptpModeTabs');
+  const result=document.getElementById('ptpResult');
+  const modes=[['box','sheet','single'],['box','single']];
+  tabs.hidden=false;
+  tabs.querySelectorAll('button').forEach((button,index)=>{
+    button.innerHTML='<span class="ptp-mode-icons">'+modes[index].map(kind=>ptpIcon(kind).replace('class="ptp-icon"','class="ptp-icon ptp-mini-'+kind+'"')).join('')+'</span>';
+    button.setAttribute('aria-label',modes[index].map(kind=>({box:'箱',sheet:'シート',single:'個'})[kind]).join('・'));
+    button.classList.toggle('active',index===ptpMode);
+  });
+  result.textContent='ここに計算結果が表示されます。';
+}
+function ptpUpdate(){
+  const result=document.getElementById('ptpResult'), tabs=document.getElementById('ptpModeTabs');
+  const {sheet,box,dose,days}=ptpValues;
+  if(![sheet,box,dose,days].every(v=>Number.isFinite(v)&&v>0)||!Number.isInteger(sheet)||!Number.isInteger(box)||!Number.isInteger(days)){
+    ptpShowEmptyResult();return;
+  }
+  const rawTotal=dose*days;
+  const total=Math.round(rawTotal*1e8)/1e8;
+  if(!Number.isInteger(total)){
+    tabs.hidden=true;result.innerHTML='<p class="ptp-hint">合計が整数になりません。処方内容を確認してください。</p>';return;
+  }
+  const useBasket=document.getElementById('ptpBasketToggle').checked;
+  const basketRaw=document.getElementById('ptpBasketInput').value;
+  const basket=useBasket?Number(basketRaw):0;
+  if(useBasket&&(basketRaw===''||!Number.isInteger(basket)||basket<0||basket>total)){
+    tabs.hidden=true;result.innerHTML='<p class="ptp-hint">カゴにある数を確認してください</p>';return;
+  }
+  const needed=total-basket;
+  const hasBox=needed>=box;
+  const modes=hasBox?[['box','sheet','single'],['box','single']]:[['sheet','single'],['single']];
+  tabs.hidden=false;
+  tabs.querySelectorAll('button').forEach((b,i)=>{b.innerHTML='<span class="ptp-mode-icons">'+modes[i].map(kind=>ptpIcon(kind).replace('class="ptp-icon"','class="ptp-icon ptp-mini-'+kind+'"')).join('')+'</span>';b.setAttribute('aria-label',modes[i].map(k=>({box:'箱',sheet:'シート',single:'個'})[k]).join('・'));b.classList.toggle('active',i===ptpMode);});
+  let left=needed;
+  const items=[];
+  if(hasBox){const count=Math.floor(left/box);if(count){items.push({kind:'box',unit:'箱',count});left-=count*box;}}
+  if(ptpMode===0){const count=Math.floor(left/sheet);if(count){items.push({kind:'sheet',unit:'シート',count});left-=count*sheet;}}
+  if(left>0)items.push({kind:'single',unit:'個',count:left});
+  const icons=items.length?`<div class="ptp-result-icons count-${items.length}">${items.map(item=>`<div class="ptp-result-item">${ptpIcon(item.kind)}<div class="ptp-number-wrap"><span class="ptp-unit">${item.unit}</span><span class="ptp-number">${item.count}</span></div></div>`).join('')}</div>`:'<p class="ptp-hint">追加で取る数はありません</p>';
+  const summary=useBasket?`<div class="ptp-summary ptp-summary-basket">処方の合計 <span class="kampo-total-number">${total}</span>個<br>カゴにある <span class="kampo-total-number">${basket}</span>個<br>追加で取る <span class="kampo-total-number">${needed}</span>個</div>`:`<div class="ptp-summary">合計 <span class="kampo-total-number">${total}</span>個</div>`;
+  const details=`<div class="ptp-prescription"><div class="ptp-prescription-left">1シート ${sheet}個<br>1箱 ${box}個</div><div class="ptp-prescription-values"><span>1日量&nbsp;&nbsp;${dose}個</span><span>${days}日分</span></div></div>`;
+  result.innerHTML=icons+summary+details;
+}
+function ptpClear(){
+  for(const key of Object.keys(ptpValues)){
+    ptpValues[key]=null;
+    document.getElementById('ptp'+ptpCap(key)+'Input').value='';
+    document.querySelectorAll('#ptp'+ptpCap(key)+'Choices button').forEach(b=>b.classList.remove('active'));
+  }
+  ptpMode=0;
+  document.getElementById('ptpBasketToggle').checked=false;
+  document.getElementById('ptpBasketFields').hidden=true;
+  document.getElementById('ptpBasketInput').value='';
+  ptpUpdate();
+}
+
+let selectedWeight = null;
+
+let displayMode = "strips";
+let totalPackets = null;
+
+let calculationDetails = null;
+    
+    
+function selectType(type) {
+  const tabs = document.querySelectorAll(".category-tab");
+
+  tabs.forEach(function(tab) {
+    tab.classList.remove("active");
+  });
+
+  let selectedTab;
+
+  if (type === "漢方") {
+    selectedTab = document.querySelector(".kampo-tab");
+  } else if (type === "PTPシート") {
+    selectedTab = document.querySelector(".ptp-tab");
+  } else if (type === "散剤") {
+    selectedTab = document.querySelector(".powder-tab");
+  } else if (type === "栄養剤") {
+    selectedTab = document.querySelector(".nutrition-tab");
+  }
+
+  if (selectedTab) {
+    selectedTab.classList.add("active");
+  }
+
+  document.getElementById("kampo").hidden =
+    type !== "漢方";
+  document.getElementById("ptp").hidden = type !== "PTPシート";
+  document.getElementById("nutrition").hidden = type !== "栄養剤";
+  document.getElementById("powder").hidden = type !== "散剤";
+}
+
+
+// 1包の重量に合わせて1日量の候補を変更する
+function updateDoseButtons() {
+
+  const buttons = document.querySelectorAll("#doseButtons button");
+
+  // 以前の1日量をクリア
+  document.getElementById("dailyDose").value = "";
+
+  // 重量が未選択ならボタンを無効にする
+  if (selectedWeight === null) {
+
+    buttons.forEach(function(button) {
+      button.textContent = "—";
+      button.disabled = true;
+      button.onclick = null;
+      button.style.backgroundColor = "";
+      button.style.color = "";
+    });
+
+    return;
+  }
+
+  // 1包・2包・3包分の重量を候補にする
+  const doses = [
+    selectedWeight,
+    selectedWeight * 2,
+    selectedWeight * 3
+  ];
+
+  buttons.forEach(function(button, index) {
+
+    const dose = doses[index];
+
+    button.textContent = dose + "g";
+    button.disabled = false;
+
+    button.onclick = function() {
+      selectDose(dose);
+    };
+
+    button.style.backgroundColor = "";
+    button.style.color = "";
+
+  });
+}
+
+
+function selectWeight(weight, button) {
+  if (selectedKampo && weight !== selectedKampo.weight) return;
+
+  const weightChanged = selectedWeight !== weight;
+  selectedWeight = weight;
+
+  document.querySelectorAll(".weight-button").forEach(function(item) {
+    item.style.backgroundColor = "";
+    item.style.color = "";
+    const buttonWeight = Number(item.textContent.replace("g", ""));
+    item.disabled = !!selectedKampo && buttonWeight !== selectedKampo.weight;
+  });
+
+  button.style.backgroundColor = "var(--tone-selected)";
+  button.style.color = "#383c3c";
+
+  if (weightChanged) updateDoseButtons();
+  updateKampoResult();
+}
+
+
+
+function calculateKampo() {
+  const dailyDose = Number(
+    document.getElementById("dailyDose").value
+  );
+
+  const days = Number(
+    document.getElementById("days").value
+  );
+
+  const result = document.getElementById("result");
+
+  if (
+    selectedWeight === null ||
+    dailyDose <= 0 ||
+    days <= 0 ||
+    !Number.isInteger(days)
+  ) {
+    result.textContent = "重量・1日量・処方日数を正しく入力してください。";
+    return;
+  }
+
+  const packetsPerDay = dailyDose / selectedWeight;
+
+  if (!Number.isInteger(packetsPerDay)) {
+    result.textContent = "1日の包数が整数になりません。処方内容を確認してください。";
+    return;
+  }
+
+ 
+totalPackets = packetsPerDay * days;
+
+calculationDetails = {
+  weight: selectedWeight,
+  dailyDose: dailyDose,
+  days: days,
+  packetsPerDay: packetsPerDay
+};
+
+showKampoResult();
+
+
+}
+
+/* 切り替えタブに漢方のアイコンを表示 */
+
+function setupDisplayIcons() {
+  const stripsTab = document.querySelector(
+    '.display-icons[data-mode="strips"]'
+  );
+
+  const packetsTab = document.querySelector(
+    '.display-icons[data-mode="packets"]'
+  );
+
+  if (stripsTab) {
+    stripsTab.innerHTML =
+      kampoIcon("bundle") +
+      kampoIcon("strip") +
+      kampoIcon("single");
+  }
+
+  if (packetsTab) {
+    packetsTab.innerHTML =
+      kampoIcon("bundle") +
+      kampoIcon("single");
+  }
+}
+
+function changeDisplay(mode) {
+  displayMode = mode;
+
+  // 選択中のタブを切り替える
+  document.querySelectorAll(".display-option").forEach(button => {
+    const isSelected =
+      button.getAttribute("onclick") === `changeDisplay('${mode}')`;
+
+    button.classList.toggle("active", isSelected);
+  });
+
+  // 計算結果を更新する
+  showKampoResult();
+}
+
+
+// 漢方のアイコン
+function kampoIcon(type) {
+  const color = "var(--tone-accent)";
+
+  // 1包の中にある円と横線
+  function packetDetails(x) {
+    return `
+      <line x1="${x + 3}" y1="20" x2="${x + 7}" y2="20" />
+      <circle cx="${x + 15}" cy="20" r="7" />
+      <line x1="${x + 23}" y1="20" x2="${x + 27}" y2="20" />
+    `;
+  }
+
+  if (type === "single") {
+    return `
+      <svg class="kampo-icon" viewBox="0 0 30 40"
+           xmlns="http://www.w3.org/2000/svg"
+           aria-hidden="true">
+        <g fill="none" stroke="${color}"
+           stroke-width="0.8">
+          <rect x="0.5" y="0.5" width="29" height="39" />
+          ${packetDetails(0)}
+        </g>
+      </svg>
+    `;
+  }
+
+  // 連と束は同じ3包を土台にする
+  const packets = `
+    <g fill="none" stroke="${color}" stroke-width="0.8">
+      <rect x="0.5" y="0.5" width="89" height="39" />
+      <line x1="30" y1="0.5" x2="30" y2="39.5" />
+      <line x1="60" y1="0.5" x2="60" y2="39.5" />
+      ${packetDetails(0)}
+      ${packetDetails(30)}
+      ${packetDetails(60)}
+    </g>
+  `;
+
+  const band = type === "bundle"
+  ? `<rect x="25" y="0.5" width="40" height="39"
+           fill="var(--tone-icon-fill)" opacity="0.7" />`
+  : "";
+
+  return `
+    <svg class="kampo-icon" viewBox="0 0 90 40"
+         xmlns="http://www.w3.org/2000/svg"
+         aria-hidden="true">
+      ${packets}
+      ${band}
+    </svg>
+  `;
+}
+
+function showKampoResult() {
+  if (totalPackets === null || calculationDetails === null) {
+    return;
+  }
+
+  const bundles = Math.floor(totalPackets / 21);
+  const remaining = totalPackets % 21;
+
+  let resultItems = [];
+
+  if (displayMode === "strips") {
+    const strips = Math.floor(remaining / 3);
+    const singles = remaining % 3;
+
+    resultItems = [
+      { type: "bundle", count: bundles, unit: "束" },
+      { type: "strip", count: strips, unit: "連" },
+      { type: "single", count: singles, unit: "包" }
+    ];
+  } else {
+    resultItems = [
+      { type: "bundle", count: bundles, unit: "束" },
+      { type: "single", count: remaining, unit: "包" }
+    ];
+  }
+
+  const iconsHtml = resultItems.map(function(item) {
+    return `
+      <span class="kampo-result-item">
+        ${kampoIcon(item.type)}
+        <span class="kampo-quantity">
+          <span class="kampo-number">${item.count}</span>
+          <span class="kampo-unit">${item.unit}</span>
+        </span>
+      </span>
+    `;
+  }).join("");
+
+  const result = document.getElementById("result");
+
+  result.innerHTML = `
+    <span class="kampo-result-icons">
+      ${iconsHtml}
+    </span>
+
+   <span class="kampo-result-total">
+  合計 <span class="kampo-total-number">${totalPackets}</span>包
+</span>
+
+    <div class="kampo-result-details">
+
+      <div class="kampo-prescription">
+
+       <div class="kampo-prescription-name">
+  ${selectedKampo ? `<div class="kampo-prescription-heading">
+    <span class="kampo-prescription-number">${selectedKampo.number}</span>
+    <span class="kampo-prescription-label">ツムラ${selectedKampo.name}</span>
+  </div>` : ""}
+  <div class="kampo-packet-weight">1包あたりのg数 ${calculationDetails.weight}g</div>
+</div>
+
+<div class="kampo-prescription-values">
+  <span>1日量&nbsp;&nbsp;${calculationDetails.dailyDose}g</span>
+  <span>${calculationDetails.days}日分</span>
+</div>
+
+      </div>
+
+
+    </div>
+  `;
+}
+
+function clearDoseButtonSelection() {
+  document.querySelectorAll("#doseButtons button").forEach(function(button) {
+    button.style.backgroundColor = "";
+    button.style.color = "";
+  });
+}
+
+function selectDose(dose) {
+  document.getElementById("dailyDose").value = dose;
+
+  // 1日量のボタンの色をリセット
+  document.querySelectorAll("#doseButtons button").forEach(function(button) {
+    button.style.backgroundColor = "";
+    button.style.color = "";
+  });
+
+  // 押したボタンだけ色を変える
+  const selectedButton = Array.from(
+    document.querySelectorAll("#doseButtons button")
+  ).find(function(button) {
+    return button.textContent.trim() === dose + "g";
+  });
+
+  if (selectedButton) {
+    selectedButton.style.backgroundColor = "var(--tone-selected)";
+    selectedButton.style.color = "#383c3c";
+  }
+
+  updateKampoResult();
+}
+
+function selectDays(days) {
+  document.getElementById("days").value = days;
+
+  // 処方日数のボタンの色をリセット
+  document.querySelectorAll("#dayButtons button").forEach(function(button) {
+    button.style.backgroundColor = "";
+    button.style.color = "";
+  });
+
+  // 押したボタンだけ色を変える
+  const selectedButton = Array.from(
+    document.querySelectorAll("#dayButtons button")
+  ).find(function(button) {
+    return button.textContent.trim() === days + "日";
+  });
+
+ if (selectedButton) {
+  selectedButton.style.backgroundColor = "var(--tone-selected)";
+  selectedButton.style.color = "#383c3c";
+}
+  updateKampoResult();
+}
+
+
+
+function clearKampoResult() {
+  totalPackets = null;
+  calculationDetails = null;
+
+  document.getElementById("result").textContent =
+    "入力内容が変更されました。もう一度計算してください。";
+}
+
+
+function updateKampoResult() {
+  const dailyDoseInput =
+    document.getElementById("dailyDose").value;
+
+  const daysInput =
+    document.getElementById("days").value;
+
+  clearKampoResult();
+
+  if (
+    selectedWeight !== null &&
+    dailyDoseInput !== "" &&
+    daysInput !== ""
+  ) {
+    calculateKampo();
+  }
+}
+
+
+function openCalculator(type) {
+  document.getElementById("homeMenu").hidden = true;
+  document.getElementById("calculatorScreen").hidden = false;
+
+  selectType(type);
+}
+
+setupDisplayIcons();
+
+// 漢方ページ内の画面切り替え
+function switchKampoMode(mode, button) {
+  const calculate = document.getElementById("kampoCalculate");
+  const search = document.getElementById("kampoSearch");
+
+  calculate.hidden = mode !== "calculate";
+  search.hidden = mode !== "search";
+
+  document.querySelectorAll(".kampo-mode-tab").forEach(tab => {
+    tab.classList.remove("active");
+  });
+
+  button.classList.add("active");
+}
+
+// ツムラ医療用漢方製剤データ
+const kampoData = [
+  { number: 1, name: "葛根湯", kana: "かっこんとう", weight: 2.5 },
+  { number: 2, name: "葛根湯加川芎辛夷", kana: "かっこんとうかせんきゅうしんい", weight: 2.5 },
+  { number: 3, name: "乙字湯", kana: "おつじとう", weight: 2.5 },
+  { number: 5, name: "安中散", kana: "あんちゅうさん", weight: 2.5 },
+  { number: 6, name: "十味敗毒湯", kana: "じゅうみはいどくとう", weight: 2.5 },
+  { number: 7, name: "八味地黄丸", kana: "はちみじおうがん", weight: 2.5 },
+  { number: 8, name: "大柴胡湯", kana: "だいさいことう", weight: 2.5 },
+  { number: 9, name: "小柴胡湯", kana: "しょうさいことう", weight: 2.5 },
+  { number: 10, name: "柴胡桂枝湯", kana: "さいこけいしとう", weight: 2.5 },
+  { number: 11, name: "柴胡桂枝乾姜湯", kana: "さいこけいしかんきょうとう", weight: 2.5 },
+  { number: 12, name: "柴胡加竜骨牡蛎湯", kana: "さいこかりゅうこつぼれいとう", weight: 2.5 },
+  { number: 14, name: "半夏瀉心湯", kana: "はんげしゃしんとう", weight: 2.5 },
+  { number: 15, name: "黄連解毒湯", kana: "おうれんげどくとう", weight: 2.5 },
+  { number: 16, name: "半夏厚朴湯", kana: "はんげこうぼくとう", weight: 2.5 },
+  { number: 17, name: "五苓散", kana: "ごれいさん", weight: 2.5 },
+  { number: 18, name: "桂枝加朮附湯", kana: "けいしかじゅつぶとう", weight: 2.5 },
+  { number: 19, name: "小青竜湯", kana: "しょうせいりゅうとう", weight: 3 },
+  { number: 20, name: "防已黄耆湯", kana: "ぼういおうぎとう", weight: 2.5 },
+    { number: 21, name: "小半夏加茯苓湯", kana: "しょうはんげかぶくりょうとう", weight: 2.5 },
+  { number: 22, name: "消風散", kana: "しょうふうさん", weight: 2.5 },
+  { number: 23, name: "当帰芍薬散", kana: "とうきしゃくやくさん", weight: 2.5 },
+  { number: 24, name: "加味逍遙散", kana: "かみしょうようさん", weight: 2.5 },
+  { number: 25, name: "桂枝茯苓丸", kana: "けいしぶくりょうがん", weight: 2.5 },
+  { number: 26, name: "桂枝加竜骨牡蛎湯", kana: "けいしかりゅうこつぼれいとう", weight: 2.5 },
+  { number: 27, name: "麻黄湯", kana: "まおうとう", weight: 2.5 },
+  { number: 28, name: "越婢加朮湯", kana: "えっぴかじゅつとう", weight: 2.5 },
+  { number: 29, name: "麦門冬湯", kana: "ばくもんどうとう", weight: 3 },
+  { number: 30, name: "真武湯", kana: "しんぶとう", weight: 2.5 },
+  { number: 31, name: "呉茱萸湯", kana: "ごしゅゆとう", weight: 2.5 },
+  { number: 32, name: "人参湯", kana: "にんじんとう", weight: 2.5 },
+  { number: 33, name: "大黄牡丹皮湯", kana: "だいおうぼたんぴとう", weight: 2.5 },
+  { number: 34, name: "白虎加人参湯", kana: "びゃっこかにんじんとう", weight: 3 },
+  { number: 35, name: "四逆散", kana: "しぎゃくさん", weight: 2.5 },
+  { number: 36, name: "木防已湯", kana: "もくぼういとう", weight: 2.5 },
+  { number: 37, name: "半夏白朮天麻湯", kana: "はんげびゃくじゅつてんまとう", weight: 2.5 },
+  { number: 38, name: "当帰四逆加呉茱萸生姜湯", kana: "とうきしぎゃくかごしゅゆしょうきょうとう", weight: 2.5 },
+  { number: 39, name: "苓桂朮甘湯", kana: "りょうけいじゅつかんとう", weight: 2.5 },
+  { number: 40, name: "猪苓湯", kana: "ちょれいとう", weight: 2.5 },
+    { number: 41, name: "補中益気湯", kana: "ほちゅうえっきとう", weight: 2.5 },
+  { number: 43, name: "六君子湯", kana: "りっくんしとう", weight: 2.5 },
+  { number: 45, name: "桂枝湯", kana: "けいしとう", weight: 2.5 },
+  { number: 46, name: "七物降下湯", kana: "しちもつこうかとう", weight: 2.5 },
+  { number: 47, name: "釣藤散", kana: "ちょうとうさん", weight: 2.5 },
+  { number: 48, name: "十全大補湯", kana: "じゅうぜんたいほとう", weight: 2.5 },
+  { number: 50, name: "荊芥連翹湯", kana: "けいがいれんぎょうとう", weight: 2.5 },
+  { number: 51, name: "潤腸湯", kana: "じゅんちょうとう", weight: 2.5 },
+  { number: 52, name: "薏苡仁湯", kana: "よくいにんとう", weight: 2.5 },
+  { number: 53, name: "疎経活血湯", kana: "そけいかっけつとう", weight: 2.5 },
+  { number: 54, name: "抑肝散", kana: "よくかんさん", weight: 2.5 },
+  { number: 55, name: "麻杏甘石湯", kana: "まきょうかんせきとう", weight: 2.5 },
+  { number: 56, name: "五淋散", kana: "ごりんさん", weight: 2.5 },
+  { number: 57, name: "温清飲", kana: "うんせいいん", weight: 2.5 },
+  { number: 58, name: "清上防風湯", kana: "せいじょうぼうふうとう", weight: 2.5 },
+  { number: 59, name: "治頭瘡一方", kana: "ぢづそういっぽう", weight: 2.5 },
+  { number: 60, name: "桂枝加芍薬湯", kana: "けいしかしゃくやくとう", weight: 2.5 },
+    { number: 61, name: "桃核承気湯", kana: "とうかくじょうきとう", weight: 2.5 },
+  { number: 62, name: "防風通聖散", kana: "ぼうふうつうしょうさん", weight: 2.5 },
+  { number: 63, name: "五積散", kana: "ごしゃくさん", weight: 2.5 },
+  { number: 64, name: "炙甘草湯", kana: "しゃかんぞうとう", weight: 3 },
+  { number: 65, name: "帰脾湯", kana: "きひとう", weight: 2.5 },
+  { number: 66, name: "参蘇飲", kana: "じんそいん", weight: 2.5 },
+  { number: 67, name: "女神散", kana: "にょしんさん", weight: 2.5 },
+  { number: 68, name: "芍薬甘草湯", kana: "しゃくやくかんぞうとう", weight: 2.5 },
+  { number: 69, name: "茯苓飲", kana: "ぶくりょういん", weight: 2.5 },
+  { number: 70, name: "香蘇散", kana: "こうそさん", weight: 2.5 },
+  { number: 71, name: "四物湯", kana: "しもつとう", weight: 2.5 },
+  { number: 72, name: "甘麦大棗湯", kana: "かんばくたいそうとう", weight: 2.5 },
+  { number: 73, name: "柴陥湯", kana: "さいかんとう", weight: 2.5 },
+  { number: 74, name: "調胃承気湯", kana: "ちょういじょうきとう", weight: 2.5 },
+  { number: 75, name: "四君子湯", kana: "しくんしとう", weight: 2.5 },
+  { number: 76, name: "竜胆瀉肝湯", kana: "りゅうたんしゃかんとう", weight: 2.5 },
+  { number: 77, name: "芎帰膠艾湯", kana: "きゅうききょうがいとう", weight: 3 },
+  { number: 78, name: "麻杏薏甘湯", kana: "まきょうよくかんとう", weight: 2.5 },
+  { number: 79, name: "平胃散", kana: "へいいさん", weight: 2.5 },
+  { number: 80, name: "柴胡清肝湯", kana: "さいこせいかんとう", weight: 2.5 },
+    { number: 81, name: "二陳湯", kana: "にちんとう", weight: 2.5 },
+  { number: 82, name: "桂枝人参湯", kana: "けいしにんじんとう", weight: 2.5 },
+  { number: 83, name: "抑肝散加陳皮半夏", kana: "よくかんさんかちんぴはんげ", weight: 2.5 },
+  { number: 84, name: "大黄甘草湯", kana: "だいおうかんぞうとう", weight: 2.5 },
+  { number: 85, name: "神秘湯", kana: "しんぴとう", weight: 2.5 },
+  { number: 86, name: "当帰飲子", kana: "とうきいんし", weight: 2.5 },
+  { number: 87, name: "六味丸", kana: "ろくみがん", weight: 2.5 },
+  { number: 88, name: "二朮湯", kana: "にじゅつとう", weight: 2.5 },
+  { number: 89, name: "治打撲一方", kana: "ぢだぼくいっぽう", weight: 2.5 },
+  { number: 90, name: "清肺湯", kana: "せいはいとう", weight: 3 },
+  { number: 91, name: "竹筎温胆湯", kana: "ちくじょうんたんとう", weight: 2.5 },
+  { number: 92, name: "滋陰至宝湯", kana: "じいんしほうとう", weight: 3 },
+  { number: 93, name: "滋陰降火湯", kana: "じいんこうかとう", weight: 2.5 },
+  { number: 95, name: "五虎湯", kana: "ごことう", weight: 2.5 },
+  { number: 96, name: "柴朴湯", kana: "さいぼくとう", weight: 2.5 },
+  { number: 97, name: "大防風湯", kana: "だいぼうふうとう", weight: 3.5 },
+  { number: 98, name: "黄耆建中湯", kana: "おうぎけんちゅうとう", weight: 3 },
+  { number: 99, name: "小建中湯", kana: "しょうけんちゅうとう", weight: 2.5 },
+  { number: 100, name: "大建中湯", kana: "だいけんちゅうとう", weight: 2.5 },
+    { number: 101, name: "升麻葛根湯", kana: "しょうまかっこんとう", weight: 2.5 },
+  { number: 102, name: "当帰湯", kana: "とうきとう", weight: 2.5 },
+  { number: 103, name: "酸棗仁湯", kana: "さんそうにんとう", weight: 2.5 },
+  { number: 104, name: "辛夷清肺湯", kana: "しんいせいはいとう", weight: 2.5 },
+  { number: 105, name: "通導散", kana: "つうどうさん", weight: 2.5 },
+  { number: 106, name: "温経湯", kana: "うんけいとう", weight: 2.5 },
+  { number: 107, name: "牛車腎気丸", kana: "ごしゃじんきがん", weight: 2.5 },
+  { number: 108, name: "人参養栄湯", kana: "にんじんようえいとう", weight: 3 },
+  { number: 109, name: "小柴胡湯加桔梗石膏", kana: "しょうさいことうかききょうせっこう", weight: 2.5 },
+  { number: 110, name: "立効散", kana: "りっこうさん", weight: 2.5 },
+  { number: 111, name: "清心蓮子飲", kana: "せいしんれんしいん", weight: 2.5 },
+  { number: 112, name: "猪苓湯合四物湯", kana: "ちょれいとうごうしもつとう", weight: 2.5 },
+  { number: 113, name: "三黄瀉心湯", kana: "さんおうしゃしんとう", weight: 2.5 },
+  { number: 114, name: "柴苓湯", kana: "さいれいとう", weight: 3 },
+  { number: 115, name: "胃苓湯", kana: "いれいとう", weight: 2.5 },
+  { number: 116, name: "茯苓飲合半夏厚朴湯", kana: "ぶくりょういんごうはんげこうぼくとう", weight: 2.5 },
+  { number: 117, name: "茵蔯五苓散", kana: "いんちんごれいさん", weight: 2.5 },
+  { number: 118, name: "苓姜朮甘湯", kana: "りょうきょうじゅつかんとう", weight: 2.5 },
+  { number: 119, name: "苓甘姜味辛夏仁湯", kana: "りょうかんきょうみしんげにんとう", weight: 2.5 },
+  { number: 120, name: "黄連湯", kana: "おうれんとう", weight: 2.5 },
+    { number: 121, name: "三物黄芩湯", kana: "さんもつおうごんとう", weight: 2.5 },
+  { number: 122, name: "排膿散及湯", kana: "はいのうさんきゅうとう", weight: 2.5 },
+  { number: 123, name: "当帰建中湯", kana: "とうきけんちゅうとう", weight: 2.5 },
+  { number: 124, name: "川芎茶調散", kana: "せんきゅうちゃちょうさん", weight: 2.5 },
+  { number: 125, name: "桂枝茯苓丸加薏苡仁", kana: "けいしぶくりょうがんかよくいにん", weight: 2.5 },
+  { number: 126, name: "麻子仁丸", kana: "ましにんがん", weight: 2.5 },
+  { number: 127, name: "麻黄附子細辛湯", kana: "まおうぶしさいしんとう", weight: 2.5 },
+  { number: 128, name: "啓脾湯", kana: "けいひとう", weight: 2.5 },
+  { number: 133, name: "大承気湯", kana: "だいじょうきとう", weight: 2.5 },
+  { number: 134, name: "桂枝加芍薬大黄湯", kana: "けいしかしゃくやくだいおうとう", weight: 2.5 },
+  { number: 135, name: "茵蔯蒿湯", kana: "いんちんこうとう", weight: 2.5 },
+  { number: 136, name: "清暑益気湯", kana: "せいしょえっきとう", weight: 2.5 },
+  { number: 137, name: "加味帰脾湯", kana: "かみきひとう", weight: 2.5 },
+  { number: 138, name: "桔梗湯", kana: "ききょうとう", weight: 2.5 }
+];
+
+let selectedKampo = "";
+
+// 選択中の漢方を表示
+function updateSelectedKampoDisplay() {
+  const display = document.getElementById("selectedKampoDisplay");
+  const number = document.getElementById("selectedKampoNumber");
+  const label = document.getElementById("selectedKampoLabel");
+
+  if (selectedKampo === null || selectedKampo === "") {
+    display.hidden = true;
+    return;
+  }
+
+  number.textContent = selectedKampo.number;
+  label.textContent = "ツムラ" + selectedKampo.name;
+
+  display.hidden = false;
+}
+
+// 漢方の選択を解除する
+function clearSelectedKampo() {
+  selectedKampo = null;
+  updateSelectedKampoDisplay();
+  selectedWeight = null;
+
+  document.querySelectorAll(".weight-button").forEach(function(button) {
+    button.disabled = false;
+    button.style.backgroundColor = "";
+    button.style.color = "";
+  });
+
+  updateDoseButtons();
+  totalPackets = null;
+  calculationDetails = null;
+  document.getElementById("result").textContent =
+    "ここに計算結果が表示されます。";
+}
+
+// 漢方の入力内容をすべてクリアする
+function clearAllKampo() {
+  selectedKampo = null;
+  updateSelectedKampoDisplay();
+  selectedWeight = null;
+
+  document.querySelectorAll(".weight-button").forEach(function(button) {
+    button.disabled = false;
+    button.style.backgroundColor = "";
+    button.style.color = "";
+  });
+
+  updateDoseButtons();
+  document.getElementById("days").value = "";
+  document.querySelectorAll("#dayButtons button").forEach(function(button) {
+    button.style.backgroundColor = "";
+    button.style.color = "";
+  });
+
+  totalPackets = null;
+  calculationDetails = null;
+  document.getElementById("result").textContent =
+    "ここに計算結果が表示されます。";
+
+  document.getElementById("kampoSearchInput").value = "";
+  document.getElementById("clearKampoSearch").hidden = true;
+  const searchResults = document.getElementById("kampoSearchResults");
+  searchResults.innerHTML = "";
+  searchResults.dataset.selecting = "false";
+}
+
+
+// 検索文字と選択済みの漢方を解除し、最初から検索できる状態にする
+function clearKampoSearch() {
+  const input = document.getElementById("kampoSearchInput");
+  input.value = "";
+  clearSelectedKampo();
+  searchKampo();
+  input.focus();
+}
+
+// 漢方を検索
+function searchKampo() {
+
+  const input = document.getElementById("kampoSearchInput");
+  const results = document.getElementById("kampoSearchResults");
+  document.getElementById("clearKampoSearch").hidden = input.value.length === 0;
+
+  const keyword = input.value
+    .trim()
+    .normalize("NFKC")
+    .replace(/[\u30A1-\u30F6]/g, char =>
+      String.fromCharCode(char.charCodeAt(0) - 0x60)
+    );
+
+  results.innerHTML = "";
+
+  if (!keyword) return;
+
+  const matches = kampoData.filter(item => {
+    return (
+      item.name.includes(keyword) ||
+      item.kana.includes(keyword) ||
+      String(item.number).includes(keyword)
+    );
+  });
+
+  if (matches.length === 0) {
+    results.textContent = "該当する漢方がありません。";
+    return;
+  }
+
+  matches.forEach(item => {
+
+    const row = document.createElement("div");
+    row.className = "kampo-search-item";
+
+    const number = document.createElement("span");
+    number.className = "kampo-search-number";
+    number.textContent = item.number;
+
+    const name = document.createElement("span");
+    name.className = "kampo-search-name";
+
+    const kanji = document.createElement("span");
+    kanji.className = "kampo-search-kanji";
+    kanji.textContent = "ツムラ" + item.name;
+
+    const kana = document.createElement("span");
+    kana.className = "kampo-search-kana";
+    kana.textContent = item.kana;
+
+    name.append(kanji, kana);
+    row.append(number, name);
+
+    // 漢方をタップしたとき
+    row.addEventListener("click", () => {
+
+      // 二重タップを防止
+      if (results.dataset.selecting === "true") {
+        return;
+      }
+
+      results.dataset.selecting = "true";
+
+      // 選択した行を水色にする
+      row.classList.add("selected");
+
+      // 0.2秒後に選択を確定する
+      setTimeout(() => {
+
+        selectedKampo = item;
+
+        // 前に選択した重量をクリア
+        selectedWeight = null;
+
+        // 重量ボタンの色と無効状態をリセット
+        document.querySelectorAll(".weight-button").forEach(function(button) {
+          button.disabled = false;
+          button.style.backgroundColor = "";
+          button.style.color = "";
+        });
+
+        // 計算結果をクリア
+        totalPackets = null;
+        calculationDetails = null;
+
+        document.getElementById("result").textContent =
+          "ここに計算結果が表示されます。";
+
+        // 新しい漢方に切り替えたときは、以前の1日量を引き継がない
+        updateDoseButtons();
+
+        // 登録された重量に対応するボタンを探す
+        if (item.weight != null) {
+
+          const weightButton = Array.from(
+            document.querySelectorAll(".weight-button")
+          ).find(function(button) {
+            return Number(
+              button.textContent.replace("g", "")
+            ) === item.weight;
+          });
+
+          // 対応する重量を自動選択
+          if (weightButton) {
+            selectWeight(item.weight, weightButton);
+          }
+        }
+
+        // 選択した漢方名を表示
+        updateSelectedKampoDisplay();
+
+        // 計算画面へ切り替える
+        const calculateTab =
+          document.querySelectorAll(".kampo-mode-tab")[0];
+
+        switchKampoMode("calculate", calculateTab);
+
+        // 次回の検索に備えて選択状態を解除
+        results.dataset.selecting = "false";
+        row.classList.remove("selected");
+
+      }, 700);
+
+    });
+
+    results.appendChild(row);
+
+  });
+}
+  window.addEventListener("DOMContentLoaded", ptpShowEmptyResult);
+
+// 栄養剤：製品ごとの容量と箱入り数。
+const nutritionProducts = {
+  inoras125:{name:'イノラス 125mL',ml:125,perBox:28,kind:'pouch'},
+  inoras187:{name:'イノラス 187.5mL',ml:187.5,perBox:28,kind:'pouch'},
+  racol:{name:'ラコールNF 200mL',ml:200,perBox:28,kind:'pouch'},
+  enevo:{name:'エネーボ 250mL',ml:250,perBox:24,kind:'can'},
+  ensureH:{name:'エンシュア・H 250mL',ml:250,perBox:24,kind:'can'},
+  ensureL:{name:'エンシュア・リキッド 250mL',ml:250,perBox:24,kind:'can'}
+};
+let nutritionDrug=null;
+const nutritionValues={dose:null,days:null};
+function nutritionSelectDrug(button){
+  nutritionDrug=button.dataset.drug;
+  document.querySelectorAll('#nutritionDrugChoices button').forEach(b=>b.classList.toggle('active',b===button));
+  const p=nutritionProducts[nutritionDrug];
+  document.getElementById('nutritionBoxRow').hidden=p.perBox!==null;
+  const doses=[1,2,3,4,5,6].map(n=>Math.round(p.ml*n*100)/100);
+  document.getElementById('nutritionDoseChoices').innerHTML=doses.map(v=>`<button type="button" onclick="nutritionChoose('dose',${v},this)">${v}</button>`).join('');
+  nutritionValues.dose=null;
+  document.getElementById('nutritionDoseInput').value='';
+  nutritionUpdate();
+}
+function nutritionChoose(key,value,button){
+  nutritionValues[key]=value;
+  document.getElementById('nutrition'+(key==='dose'?'Dose':'Days')+'Input').value=String(value);
+  document.querySelectorAll('#nutrition'+(key==='dose'?'Dose':'Days')+'Choices button').forEach(b=>b.classList.toggle('active',b===button));
+  nutritionUpdate();
+}
+function nutritionManual(key){
+  const id='nutrition'+(key==='dose'?'Dose':'Days')+'Input';
+  const raw=document.getElementById(id).value;
+  nutritionValues[key]=raw===''?null:Number(raw);
+  document.querySelectorAll('#nutrition'+(key==='dose'?'Dose':'Days')+'Choices button').forEach(b=>b.classList.remove('active'));
+  nutritionUpdate();
+}
+function nutritionIcon(kind){
+  const style='fill="none" stroke="var(--tone-accent)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"';
+  if(kind==='canBox')return `<svg class="nutrition-icon" viewBox="0 0 95 105" aria-hidden="true"><g ${style}><path d="M15 12 H74 V100 H15 Z"/><path d="M74 12 L86 6 V94 L74 100"/><path d="M15 12 L27 6 H86 L74 12"/><path d="M21 9 H80" stroke-dasharray="3 3"/></g></svg>`;
+  if(kind==='pouchBox')return `<svg class="nutrition-icon" viewBox="0 0 110 77" aria-hidden="true"><g ${style}><path d="M5 30 H80 V72 H5 Z"/><path d="M80 30 L105 13 V55 L80 72"/><path d="M5 30 L30 13 H105 L80 30"/><path d="M67.5 13 L42.5 30" stroke-dasharray="3 3"/></g></svg>`;
+  // 確定したSVG線画をそのまま使用。箱と計算・レイアウトは変更しない。
+  if(kind==='can')return `<svg class="nutrition-icon nutrition-unit-icon" viewBox="486 85 132 225" aria-hidden="true"><g fill="none" stroke="var(--tone-accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M500 87 H604 V102 L614 118 V282 Q614 308 552 308 Q490 308 490 282 V118 L500 102 Z"/><path d="M510 101 H594"/></g></svg>`;
+  return `<svg class="nutrition-icon nutrition-unit-icon" viewBox="140 78 160 232" aria-hidden="true"><g fill="none" stroke="var(--tone-accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M153 80 H287 Q295 80 295 89 V103 Q286 103 286 111 Q286 119 295 119 L293 283 Q292 308 220 308 Q148 308 147 283 L145 119 Q154 119 154 111 Q154 103 145 103 V89 Q145 80 153 80 Z"/><path d="M170 125 H270"/></g></svg>`;
+}
+function nutritionUpdate(){
+  const result=document.getElementById('nutritionResult');
+  const p=nutritionDrug?nutritionProducts[nutritionDrug]:null;
+  const {dose,days}=nutritionValues;
+  if(!p||!Number.isFinite(dose)||dose<=0||!Number.isInteger(days)||days<=0){
+    result.textContent='ここに計算結果が表示されます。';return;
+  }
+  const dailyUnits=Math.round(dose/p.ml*1e8)/1e8;
+  if(!Number.isInteger(dailyUnits)){
+    result.innerHTML='<p class="nutrition-hint">1日量が包装単位で割り切れません。処方内容を確認してください。</p>';return;
+  }
+  const total=dailyUnits*days;
+  const rawBox=p.perBox??Number(document.getElementById('nutritionBoxInput').value);
+  const boxValid=Number.isInteger(rawBox)&&rawBox>0;
+  const boxes=boxValid?Math.floor(total/rawBox):0;
+  const singles=boxValid?total%rawBox:total;
+  const unit=p.kind==='can'?'缶':'袋';
+  const items=[];
+  if(boxes>0)items.push({kind:p.kind==='can'?'canBox':'pouchBox',count:boxes,unit:'箱'});
+  if(singles>0)items.push({kind:p.kind,count:singles,unit});
+  const icons=`<div class="nutrition-icons">${items.map(x=>`<div class="nutrition-item"><div class="nutrition-illustration">${nutritionIcon(x.kind)}</div><div class="nutrition-quantity"><span class="nutrition-number">${x.count}</span><span class="nutrition-unit">${x.unit}</span></div></div>`).join('')}</div>`;
+  const summary=`<div class="nutrition-summary">合計 <span class="kampo-total-number">${total}</span>${unit}</div>`;
+  const details=`<div class="nutrition-detail"><div class="nutrition-detail-left">${p.name}<br>1${unit} ${p.ml}mL<br>${boxValid?'1箱 '+rawBox+unit+'入り':'箱入り数 未入力'}</div><div class="nutrition-detail-right">1日量 ${dose}mL<br>${days}日分</div></div>`;
+  result.innerHTML=icons+summary+details+(!boxValid?'<p class="nutrition-hint">箱数も計算する場合は、1箱の入り数を入力してください。</p>':'');
+}
+function nutritionClear(){
+  nutritionDrug=null;
+  nutritionValues.dose=null;nutritionValues.days=null;
+  document.querySelectorAll('#nutrition .nutrition-choices button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('nutritionDoseChoices').innerHTML='';
+  for(const id of ['nutritionDoseInput','nutritionDaysInput','nutritionBoxInput'])document.getElementById(id).value='';
+  document.getElementById('nutritionBoxRow').hidden=true;
+  nutritionUpdate();
+}
+
+
+// v17: Independent, locally saved memo drawer. Never changes calculation values.
+(function initMemo(){
+  const drawer=document.getElementById('memoDrawer');
+  const handle=document.getElementById('memoHandle');
+  const list=document.getElementById('memoItems');
+  const add=document.getElementById('memoAdd');
+  const clear=document.getElementById('memoClear');
+  const storageKey='pickup-calculator-memo-v1';
+  let notes=[];
+  let previous=null, paper=null;
+  try { const saved=JSON.parse(localStorage.getItem(storageKey)||'[]'); if(Array.isArray(saved)) notes=saved.filter(n=>n&&typeof n.text==='string').map(n=>({id:String(n.id),text:n.text,done:!!n.done})); } catch(e) { /* storage unavailable */ }
+  function save(){try{localStorage.setItem(storageKey,JSON.stringify(notes));}catch(e){ /* private mode */ }}
+  function resize(el){el.style.height='auto';el.style.height=Math.max(34,el.scrollHeight)+'px';}
+  function render(focusId){
+    list.replaceChildren();
+    const sorted=[...notes].sort((a,b)=>Number(a.done)-Number(b.done));
+    for(const n of sorted){
+      const row=document.createElement('div');row.className='memo-line'+(n.done?' memo-done':'');
+      const check=document.createElement('input');check.type='checkbox';check.className='memo-check';check.checked=n.done;check.setAttribute('aria-label','メモを完了にする');
+      const field=document.createElement('textarea');field.className='memo-text';field.rows=1;field.placeholder='メモを書く';field.value=n.text;field.setAttribute('aria-label','メモの内容');
+      check.addEventListener('change',()=>{n.done=check.checked;save();render();});
+      field.addEventListener('input',e=>{n.text=field.value;resize(field);save();if(previous && n.text.trim() && !e.isComposing) discardPrevious();});
+      field.addEventListener('compositionend',()=>{if(previous && field.value.trim()) discardPrevious();});
+      row.append(check,field);list.append(row);resize(field);
+      if(n.id===focusId){field.focus();}
+    }
+  }
+  function setOpen(open){drawer.classList.toggle('memo-open',open);drawer.setAttribute('aria-expanded',String(open));handle.setAttribute('aria-expanded',String(open));handle.setAttribute('aria-label',open?'MEMOを閉じる':'MEMOを開く');}
+  handle.addEventListener('click',()=>setOpen(!drawer.classList.contains('memo-open')));
+  add.addEventListener('click',()=>{const id=String(Date.now())+'-'+Math.random().toString(36).slice(2);notes.push({id,text:'',done:false});save();render(id);});
+  clear.hidden=true;
+  function discardPrevious(){ previous=null; if(paper) paper.depart(); }
+  window.initMemoPaper=function(){
+    paper=makePaper(drawer.querySelector('.memo-inner'),{
+      memo:true, canTurn:()=>notes.some(n=>n.text.trim()||n.done),
+      onTurn:()=>{previous=notes.map(n=>({...n}));notes=[];save();render();list.scrollTop=0;},
+      canUndo:()=>!!previous,
+      onUndo:()=>{if(!previous)return;notes=previous;previous=null;save();render();list.scrollTop=0;}
+    });
+  };
+  let startX=null,startY=null;
+  drawer.addEventListener('touchstart',e=>{if(e.touches.length!==1||e.target.closest('textarea,input,.paper-handle')){startX=null;return;}startX=e.touches[0].clientX;startY=e.touches[0].clientY;},{passive:true});
+  drawer.addEventListener('touchend',e=>{if(startX===null||!e.changedTouches.length)return;const dx=e.changedTouches[0].clientX-startX;const dy=e.changedTouches[0].clientY-startY;startX=null;if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy)*1.4)return;if(dx<0)setOpen(true);else setOpen(false);},{passive:true});
+  render();
+})();
+
+// Reuse the exact result illustrations without changing calculation code.
+for (const [name, svg] of [['kampo',kampoIcon('single')],['ptp',ptpIcon('sheet')],['powder',powderIcon(false)],['nutrition',nutritionIcon('can')]]) {
+  document.querySelector('#homeMenu .home-'+name+' .home-art').innerHTML=svg;
+}
+
+// v23: Move the existing DOM nodes; keep IDs, event handlers and theme inheritance.
+(function layoutV23(){
+ const screen=document.getElementById('calculatorScreen');
+ for(const id of ['ptp','powder','nutrition']) screen.append(document.getElementById(id));
+ for(const [id,resultId] of [['kampoCalculate','resultArea'],['ptp','ptpResultArea'],['powder','powderResultArea'],['nutrition','nutritionResultArea']]){
+  const page=document.getElementById(id), result=document.getElementById(resultId), clear=page.querySelector('.clear-all-area');
+  const fixed=document.createElement('div');fixed.className='v23-result-zone';
+  const scroll=document.createElement('div');scroll.className='v23-input-zone';
+  fixed.append(result,clear);
+  while(page.firstChild)scroll.append(page.firstChild);
+  page.append(fixed,scroll);
+  for(const title of [...scroll.children].filter(el=>el.tagName==='P'&&!el.classList.contains('manual-input-row'))){
+   const choices=title.nextElementSibling;
+   if(!choices || !choices.matches('#weightButtons,#doseButtons,#dayButtons,.ptp-choices,.powder-choices,.nutrition-choices'))continue;
+   const manual=choices.nextElementSibling;
+   const field=document.createElement('div');field.className='v23-field';
+   const head=document.createElement('div');head.className='v23-field-head';
+   title.before(field);field.append(head);head.append(title);
+   if(manual && manual.matches('.manual-input-row,.ptp-custom,.powder-custom,.nutrition-custom')){head.append(manual);const input=manual.querySelector('input');if(input)input.setAttribute('aria-label',title.textContent.trim());}
+   field.append(choices);
+  }
+  if(id==='kampoCalculate'){
+   const tabs=document.getElementById('kampoModeTabs'), selected=document.getElementById('selectedKampoDisplay');
+   // selected drug remains in its existing location (also visible during search).
+   // Search tabs stay outside the scrolling form so search is always accessible.
+  }
+ }
+})();
+
+
+// v27: fixed controls, search results above search field.
+(function layoutV27(){
+ const calc=document.getElementById('kampoCalculate'), search=document.getElementById('kampoSearch');
+ const tabs=document.getElementById('kampoModeTabs'), selected=document.getElementById('selectedKampoDisplay');
+ const fixed=calc.querySelector('.v23-result-zone'), scroll=calc.querySelector('.v23-input-zone');
+ const field=search.querySelector('.kampo-search-field'), results=document.getElementById('kampoSearchResults');
+ search.append(field);
+ function place(mode){
+  if(mode==='search'){search.append(tabs,field);}
+  else {fixed.after(selected,tabs);scroll.scrollTop=0;}
+ }
+ const orig=window.switchKampoMode;
+ window.switchKampoMode=function(mode,button){if(mode==='calculate')document.getElementById('kampoSearchInput').blur();orig(mode,button);place(mode);};
+ place('calculate');
+ for(const el of [...document.querySelectorAll('.v23-input-zone'),results]){
+  const update=()=>el.classList.toggle('v27-fade',el.scrollTop>3);
+  el.addEventListener('scroll',update,{passive:true});
+ }
+ const vv=window.visualViewport;
+ function fit(){const h=vv?vv.height:window.innerHeight;document.body.style.setProperty('--vv-height',h+'px');document.body.style.setProperty('--vv-top',(vv?vv.offsetTop:0)+'px');document.body.classList.toggle('v27-keyboard',window.innerHeight-h>100);}
+ if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);}window.addEventListener('resize',fit);fit();
+})();
+
+// v26: a single continuous, reversible paper curl. No calculation changes.
+function makePaper(area,opts){
+ const front=document.createElement('div');front.className='paper-front';
+ while(area.firstChild)front.append(area.firstChild);area.append(front);area.classList.add('paper-surface');
+ if(!opts.memo)area.classList.add('paper-result');
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.classList.add('paper-fold');svg.setAttribute('aria-hidden','true');
+ const shape=document.createElementNS(ns,'path');shape.setAttribute('fill','#fff');shape.setAttribute('stroke-width','1');shape.setAttribute('stroke-linejoin','round');const corner=document.createElementNS(ns,'path');corner.setAttribute('stroke-width','1');svg.append(corner,shape);area.append(svg);
+ function button(cls,label){const b=document.createElement('button');b.type='button';b.className='paper-handle '+cls;b.setAttribute('aria-label',label);area.append(b);return b;}
+ const turn=button('paper-turn',opts.memo?'メモをめくってクリア':'計算をめくってクリア');const undo=button('paper-undo','前のメモをめくり返す');undo.hidden=true;
+ let busy=false,retained=false,progress=0,gesture=null,frame=0,departing=false;
+ const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function dims(){return [Math.max(1,area.clientWidth),Math.max(1,area.clientHeight)];}
+ function line(){const tone=getComputedStyle(area).getPropertyValue('--tone-bg').trim();return tone||getComputedStyle(document.body).backgroundColor||'#dce4dd';}
+ function reverseColor(){const b=document.body;const rgb=b.matches(':has(#ptp:not([hidden]))')?[215,222,210]:b.matches(':has(#powder:not([hidden]))')?[221,234,240]:b.matches(':has(#nutrition:not([hidden]))')?[242,223,226]:[224,235,226];return 'rgb('+rgb.map(n=>Math.round(255*.88+n*.12)).join(',')+')';}
+ function foldLine(){const accent=getComputedStyle(document.body).getPropertyValue('--tone-accent').trim()||'#638b70';return 'color-mix(in srgb, '+line()+' 72%, '+accent+' 28%)';}
+ function draw(p,clip=true){
+  progress=p;const [w,h]=dims();svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  shape.setAttribute('fill',reverseColor());shape.setAttribute('stroke','none');corner.setAttribute('fill',line());corner.setAttribute('stroke','none');
+  const size=33;const edge=foldLine();
+  if(!clip){front.style.clipPath='';corner.style.display='';corner.setAttribute('fill',line());corner.setAttribute('d',`M ${w} ${h-size} L ${w} ${h} L ${w-size} ${h} Z`);
+   if(p===1){shape.setAttribute('d','M 0 0 L 38 0 L 48 10 Q 23 18 0 48 Z');shape.setAttribute('stroke',edge);}
+   else {shape.setAttribute('d',`M ${w-size} ${h} Q ${w-24} ${h-10} ${w-25} ${h-25} Q ${w-8} ${h-23} ${w} ${h-size} Z`);shape.setAttribute('stroke',edge);}
+   return;
+  }
+  corner.style.display='none';
+  // Reflect the original corner over a travelling diagonal crease. Physical displacement is linear during drag.
+  const D=w+h, t=size+(D+22-size)*p;
+  const cut=D-t;
+  const points=[[0,0],[w,0],[w,h],[0,h]];
+  function clipPoly(keep){const out=[];for(let i=0;i<4;i++){const a=points[i],b=points[(i+1)%4],da=a[0]+a[1]-cut,db=b[0]+b[1]-cut;const ia=keep?da<=0:da>=0,ib=keep?db<=0:db>=0;if(ia)out.push(a);if(ia!==ib){const f=da/(da-db);out.push([a[0]+f*(b[0]-a[0]),a[1]+f*(b[1]-a[1])]);}}return out;}
+  const visible=clipPoly(true),back=clipPoly(false);front.style.clipPath=visible.length?`polygon(${visible.map(([x,y])=>`${x/w*100}% ${y/h*100}%`).join(',')})`:'polygon(0 0,0 0,0 0)';
+  const reflected=back.map(([x,y])=>[cut-y,cut-x]);
+  if(reflected.length){let path=`M ${reflected[0]}`;for(let i=1;i<=reflected.length;i++){const a=reflected[i-1],b=reflected[i%reflected.length];const bend=Math.min(10,Math.hypot(b[0]-a[0],b[1]-a[1])*.07)*Math.sin(Math.PI*p);path+=` Q ${(a[0]+b[0])/2+bend},${(a[1]+b[1])/2-bend} ${b}`;}shape.setAttribute('d',path+' Z');}
+  else shape.setAttribute('d','');
+  // The new sheet is revealed underneath, without a drawn interior crease.
+  if(opts.memo && p>.88){const k=(p-.88)/.12;shape.setAttribute('opacity',String(1-k));}else shape.setAttribute('opacity','1');
+  if(!opts.memo&&p>.88)shape.setAttribute('opacity',String((1-p)/.12));
+ }
+ function rest(){area.classList.remove('paper-moving');front.style.clipPath='';area.style.clipPath='';svg.style.transform='';svg.style.opacity='';shape.setAttribute('opacity','1');draw(retained?1:0,false);undo.hidden=!retained;turn.hidden=false;busy=false;}
+ function animate(to,done){cancelAnimationFrame(frame);const from=progress,t=performance.now(),duration=reduced()?0:Math.max(150,440*Math.abs(to-from));function tick(now){const k=duration?Math.min(1,(now-t)/duration):1;draw(from+(to-from)*(1-Math.pow(1-k,3)));if(k<1)frame=requestAnimationFrame(tick);else done();}frame=requestAnimationFrame(tick);}
+ function finish(reverse,commit){if(!commit){animate(reverse?1:0,()=>{if(reverse){/* restore new blank paper after cancelled preview */}rest();});return;}
+  if(reverse){opts.onUndo();retained=false;animate(0,rest);}
+  else animate(1,()=>{opts.onTurn();retained=!!opts.memo;rest();});
+ }
+ function start(reverse,e){if(busy||departing||(reverse?!opts.canUndo?.():opts.canTurn&&!opts.canTurn()))return;if(e.button!==0)return;e.preventDefault();window.getSelection()?.removeAllRanges();busy=true;area.classList.add('paper-moving');area.style.clipPath='';gesture={id:e.pointerId,x:e.clientX,y:e.clientY,reverse,d:0};e.currentTarget.setPointerCapture(e.pointerId);}
+ function move(e){if(!gesture||gesture.id!==e.pointerId)return;const g=gesture,sign=g.reverse?1:-1,dx=(e.clientX-g.x)*sign,dy=(e.clientY-g.y)*sign;g.d=Math.max(0,(dx+dy)/Math.SQRT2);if(dx< -12||dy< -12)g.d=0;const [w,h]=dims();const p=Math.min(.22,g.d*Math.SQRT2/(w+h));draw(g.reverse?1-p:p,true);}
+ function end(e,cancel=false){if(!gesture||gesture.id!==e.pointerId)return;const g=gesture;gesture=null;finish(g.reverse,!cancel&&g.d>=44);}
+ for(const [b,r] of [[turn,false],[undo,true]]){b.addEventListener('pointerdown',e=>start(r,e));b.addEventListener('pointermove',move);b.addEventListener('pointerup',e=>end(e));b.addEventListener('pointercancel',e=>end(e,true));b.addEventListener('lostpointercapture',e=>end(e,true));b.addEventListener('click',e=>{if(e.detail!==0||busy||departing||(r?!opts.canUndo?.():opts.canTurn&&!opts.canTurn()))return;if(!confirm(r?'前のメモを復元しますか？':'この紙をクリアしますか？'))return;busy=true;finish(r,true);});}
+ function depart(){if(!retained)return;retained=false;undo.hidden=true;departing=true;const anim=shape.animate([{transform:'translate(0,0)',opacity:1},{transform:'translate(-45px,-45px) rotate(-5deg)',opacity:0}],{duration:reduced()?0:420,easing:'ease-out',fill:'forwards'});anim.onfinish=()=>{anim.cancel();departing=false;rest();};}
+ area.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault();});new ResizeObserver(()=>{if(!busy&&!departing)rest();}).observe(area);document.getElementById('categoryTabs').addEventListener('click',()=>{if(!busy&&!departing)rest();});rest();return {depart};
+}
+for(const [id,resultId,fn] of [['resultArea','result',clearAllKampo],['ptpResultArea','ptpResult',ptpClear],['powderResultArea','powderResult',powderClear],['nutritionResultArea','nutritionResult',nutritionClear]]){
+ const area=document.getElementById(id),out=document.getElementById(resultId);const update=()=>out.classList.toggle('paper-empty',out.textContent.trim()==='ここに計算結果が表示されます。'||out.textContent.trim()==='入力内容が変更されました。もう一度計算してください。');
+ new MutationObserver(update).observe(out,{childList:true,characterData:true,subtree:true});update();makePaper(area,{onTurn:()=>{fn();const scroll=area.closest('.v23-result-zone')?.parentElement.querySelector('.v23-input-zone');if(scroll)scroll.scrollTop=0;}});
+}
+window.initMemoPaper();
+
+// v28: short, quiet scroll indicators (native iOS indicator is suppressed).
+for(const el of document.querySelectorAll('.v23-input-zone,.v23-result-zone,#kampoSearchResults')){
+ const bar=document.createElement('div');bar.className='quiet-scroll';document.body.append(bar);let timer;
+ const hide=()=>{bar.style.opacity='0';};
+ el.addEventListener('scroll',()=>{const r=el.getBoundingClientRect(),b=document.body.getBoundingClientRect(),range=el.scrollHeight-el.clientHeight;if(range<=0||!r.height){hide();return;}const len=Math.min(46,Math.max(18,r.height*.12));bar.style.height=len+'px';bar.style.left=(r.right-b.left-2)+'px';bar.style.top=(r.top-b.top+8+(r.height-len-16)*el.scrollTop/range)+'px';bar.style.opacity='1';clearTimeout(timer);timer=setTimeout(hide,450);},{passive:true});
+ document.addEventListener('click',hide);window.addEventListener('resize',hide);
+}
+
+</script>
+
+</body>
+
+</html>
